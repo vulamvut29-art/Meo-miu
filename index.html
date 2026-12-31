@@ -8,14 +8,14 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:ui-rounded,system-ui,sans-serif;text-align:center}
 main{max-width:440px;margin:auto;padding:8px 16px}
-svg{width:min(62vw,240px);animation:float 3s ease-in-out infinite}
+#cat{display:block;margin:auto;animation:float 3s ease-in-out infinite}
 @keyframes float{50%{transform:translateY(-6px)}}
 .eye,#mouth,#tail{transform-box:fill-box;transform-origin:center}
 .eye{animation:blink 4s infinite}@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
 #tail{transform-origin:left bottom;animation:wag 2s infinite alternate}@keyframes wag{to{transform:rotate(14deg)}}
 .speaking #mouth{animation:talk .25s infinite alternate}@keyframes talk{to{transform:scaleY(2.5)}}
-.listening{animation:tilt 1.6s ease-in-out infinite alternate}@keyframes tilt{to{transform:rotate(7deg)}}
-.happy{animation:jump .5s 3}@keyframes jump{50%{transform:translateY(-22px)}}
+#cat.listening{animation:tilt 1.6s ease-in-out infinite alternate}@keyframes tilt{to{transform:rotate(7deg)}}
+#cat.happy{animation:jump .5s 3}@keyframes jump{50%{transform:translateY(-22px)}}
 #state{min-height:26px;font-weight:700}
 #say{background:var(--card);border-radius:26px;padding:10px;font-size:21px;font-weight:800;min-height:56px}
 #pic{font-size:70px;line-height:1.3}
@@ -24,26 +24,50 @@ button{font:800 20px ui-rounded,system-ui,sans-serif;border:0;border-radius:22px
 .main{grid-column:1/-1;background:#ff7fb0;color:#35081d}
 #parent{margin-top:18px;font-size:14px;opacity:.8}
 </style></head><body><main>
-<svg id="cat" viewBox="0 0 200 230" role="img" aria-label="MeoMeo">
-<path id="tail" d="M140 200q55 5 42-55" fill="none" stroke="#ffaecd" stroke-width="16" stroke-linecap="round"/>
-<path d="M62 150L40 218h120L138 150Z" fill="#ff5fa2"/>
-<path d="M35 70L38 14L82 42ZM165 70L162 14L118 42Z" fill="#ffaecd"/>
-<ellipse cx="100" cy="95" rx="76" ry="62" fill="#ffc4da"/>
-<path d="M76 36l2-28 13 14 9-18 9 18 13-14 2 28Z" fill="#ffd23f"/>
-<g fill="#4a2450"><ellipse class="eye" cx="70" cy="86" rx="13" ry="17"/><ellipse class="eye" cx="130" cy="86" rx="13" ry="17"/></g>
-<g fill="#fff"><circle cx="75" cy="79" r="5"/><circle cx="135" cy="79" r="5"/><circle cx="66" cy="94" r="2"/><circle cx="126" cy="94" r="2"/></g>
-<g fill="#ff6f9c" opacity=".55"><ellipse cx="50" cy="111" rx="12" ry="7"/><ellipse cx="150" cy="111" rx="12" ry="7"/></g>
-<path d="M93 105h14l-7 8Z" fill="#e0447f"/><ellipse id="mouth" cx="100" cy="124" rx="10" ry="5" fill="#9b2c4f"/>
-<path d="M100 160l-22-12v24ZM100 160l22-12v24Z" fill="#b98cff"/><circle cx="100" cy="160" r="7" fill="#ffd23f"/>
-<ellipse cx="78" cy="220" rx="16" ry="9" fill="#ffc4da"/><ellipse cx="122" cy="220" rx="16" ry="9" fill="#ffc4da"/>
-</svg>
+<canvas id="cat" aria-label="MeoMeo"></canvas>
 <div id="state"></div><div id="say"></div><div id="pic"></div><div class="grid" id="btns"></div>
 <button id="parent">👪 Góc phụ huynh (giữ 2 giây)</button>
 </main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
+try{
+ const c=document.getElementById("cat"),size=Math.min(innerWidth*.66,270),r=new THREE.WebGLRenderer({canvas:c,alpha:true,antialias:true});
+ r.setPixelRatio(Math.min(devicePixelRatio,2));r.setSize(size,size);
+ const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(35,1,.1,50);cam.position.set(0,0,8);
+ sc.add(new THREE.HemisphereLight(0xffffff,0xb080a0,.9));const d=new THREE.DirectionalLight(0xffffff,.4);d.position.set(3,4,5);sc.add(d);
+ const cat=new THREE.Group();sc.add(cat);
+ const add=(g,col,x,y,z,sx=1,sy=1,sz=1,p=cat)=>{const m=new THREE.Mesh(g,new THREE.MeshPhongMaterial({color:col,shininess:30}));m.position.set(x,y,z);m.scale.set(sx,sy,sz);p.add(m);return m};
+ const ball=s=>new THREE.SphereGeometry(s,32,24),pink=0xffb8d2,dark=0x3a1c40;
+ add(ball(1.15),pink,0,.45,0,1.12,.95,1);
+ const ears=[-1,1].map(s=>{const e=add(new THREE.ConeGeometry(.42,.8,24),pink,s*.82,1.4,0);e.rotation.z=-s*.4;return e});
+ add(new THREE.ConeGeometry(.8,1.35,32),0xff5fa2,0,-1.15,0);
+ const eyes=[-1,1].map(s=>{const e=add(ball(.21),dark,s*.45,.55,1.03,1,1.25,.6);add(ball(.06),0xffffff,.05,.08,.2,1,1,1,e);return e});
+ const paws=[-1,1].map(s=>{add(ball(.18),0xff7fa8,s*.78,.2,.94,1.3,.8,.4);add(ball(.24),pink,s*.45,-1.8,.45,1.2,.7,1.3);return add(ball(.21),pink,s*.72,-.85,.3)});
+ add(ball(.09),0xe0447f,0,.28,1.2);const mouth=add(ball(.14),0x9b2c4f,0,.04,1.11,1,.35,.5);
+ add(new THREE.CylinderGeometry(.42,.36,.25,24),0xffd23f,0,1.55,0);[-.28,0,.28].forEach(x=>add(new THREE.ConeGeometry(.13,.4,16),0xffd23f,x,1.83,.1));
+ [-1,1].forEach(s=>add(new THREE.ConeGeometry(.2,.4,16),0xb98cff,s*.2,-.62,.6).rotation.z=s*1.57);
+ const tail=add(new THREE.TorusGeometry(.6,.14,12,32,3.6),pink,.95,-1.1,-.5);
+ (function loop(t){
+  const m=c.getAttribute("class")||"";
+  cat.rotation.y=Math.sin(t/(m=="happy"?150:1400))*(m=="happy"?.7:.25);
+  mouth.scale.y=m=="speaking"?.35+Math.abs(Math.sin(t/90))*.8:.35;
+  ears.forEach(e=>e.scale.y=m=="listening"?1.3:1);
+  paws.forEach((p,i)=>p.position.y=m=="happy"?-.3+Math.sin(t/90+i*3)*.25:-.85);
+  eyes.forEach(e=>e.scale.y=t%4000<130?.15:1.25);tail.rotation.z=Math.sin(t/500)*.25-.6;
+  r.render(sc,cam);requestAnimationFrame(loop);
+ })(0);
+ c.onclick=()=>{c.setAttribute("class","happy");setTimeout(()=>{if(c.getAttribute("class")=="happy")c.setAttribute("class","")},1500)};
+}catch(e){document.getElementById("cat").replaceWith(Object.assign(document.createElement("div"),{id:"cat",textContent:"🐱👑"}))}
 const T={"👋 Hello":[["👋","hello","xin chào","Hello MeoMeo","halo"],["👋","goodbye","tạm biệt","Goodbye MeoMeo","bye|good bye"],["👍","yes","có, vâng","Yes, please","yeah|yet"],["🙅","no","không","No, thank you","know"]],
 "🐱 Animals":[["🐱","cat","con mèo","I see a cat","cats|cut"],["🐶","dog","con chó","I see a dog","dogs|doc"],["🐦","bird","con chim","I see a bird","birds|bud"],["🐟","fish","con cá","I see a fish","fis"]],
-"🎨 Colors":[["🔴","red","màu đỏ","It is red","read"],["🔵","blue","màu xanh dương","It is blue","blew"],["🟡","yellow","màu vàng","It is yellow","yello"],["🟢","green","màu xanh lá","It is green","grin"]]};
+"🎨 Colors":[["🔴","red","màu đỏ","It is red","read"],["🔵","blue","màu xanh dương","It is blue","blew"],["🟡","yellow","màu vàng","It is yellow","yello"],["🟢","green","màu xanh lá","It is green","grin"]],
+"🔢 Numbers":[["1️⃣","one","số một","I have one nose","won"],["2️⃣","two","số hai","I have two eyes","to|too"],["3️⃣","three","số ba","I see three cats","tree|free"]],
+"👨‍👩‍👧 Family":[["👩","mom","mẹ","I love my mom","mum|mommy"],["👨","dad","bố","I love my dad","daddy"],["👶","baby","em bé","The baby is small","babe"]],
+"🍚 Food":[["🥛","milk","sữa","I drink milk","milks"],["🍚","rice","cơm","I eat rice","rise"],["🥚","egg","quả trứng","I like eggs","eggs|ag"]],
+"👃 Body":[["👀","eyes","đôi mắt","These are my eyes","eye|i|ice"],["👃","nose","cái mũi","This is my nose","knows|no"],["✋","hand","bàn tay","Clap your hands","hands|and"]],
+"🧸 Toys":[["⚽","ball","quả bóng","Throw the ball","bowl"],["🚗","car","xe ô tô","The car goes beep beep","cars|ka"],["🧸","teddy","gấu bông","Hug the teddy","teddy bear|daddy"]],
+"😊 Feelings":[["😊","happy","vui","I am happy","hapy"],["😢","sad","buồn","I am sad","said"],["😴","sleepy","buồn ngủ","I am sleepy","sleep"]],
+"🤸 Actions":[["🦘","jump","nhảy","Jump like a rabbit","jum"],["👏","clap","vỗ tay","Clap clap clap","clamp|club"],["🏃","run","chạy","Run run run","ron|one"]]};
 const $=id=>document.getElementById(id),S=window.speechSynthesis,R=window.SpeechRecognition||window.webkitSpeechRecognition,KEY="meomeo";
 let data={words:{},mins:0,sessions:0,limit:10,mic:true};
 try{Object.assign(data,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
@@ -70,7 +94,7 @@ function screen(text,pic,btns){stop();$("say").textContent=text;$("pic").textCon
  (btns||[]).forEach(([l,f,c])=>{const b=document.createElement("button");b.textContent=l;b.onclick=f;b.className=c||"";$("btns").append(b)})}
 function home(){
  endSession();
- screen("Hello! I’m MeoMeo!","👑",Object.keys(T).map(k=>["▶ "+k,()=>{start=Date.now();stars=0;data.sessions++;save();learn(T[k],0);},"main"]).concat([["💬 Talk with me",talk,"main"]]));
+ screen("Hello! I’m MeoMeo!","👑",Object.keys(T).map(k=>["▶ "+k,()=>{start=Date.now();stars=0;data.sessions++;save();learn(T[k],0);}]).concat([["💬 Talk with me",talk,"main"]]));
 }
 function finish(){endSession();screen("Good job! ⭐".concat("⭐".repeat(Math.min(stars,7))),"😴",[["🏠 Về nhà",home,"main"]]);speak([en("Good job, sweetheart! See you soon!"),vi("Mình nghỉ mắt một chút nhé")])}
 const norm=s=>" "+s.toLowerCase().replace(/[^a-z ]/g," ").replace(/\s+/g," ").trim()+" ";
@@ -83,7 +107,7 @@ function learn(list,i){
  screen(target,p,controls);
  const next=()=>learn(list,i+1);
  const pause=()=>screen("MeoMeo đang chờ cậu",p,[["▶ Tiếp tục",()=>learn(list,i),"main"],["🏠 Về nhà",home,"main"]]);
- const good=()=>{stop();w.ok++;stars++;save();mood("happy","⭐");speak([en("Wow! That's right!")],next);$("cat").setAttribute("class","happy")};
+ const good=()=>{stop();w.ok++;stars++;save();mood("happy","⭐");const praise=[["Wow! That's right!","Đúng rồi, cậu giỏi quá"],["Yay! High five!","Đập tay với tớ nào"],["Super star!","Cậu là ngôi sao nhỏ"],["Amazing! Let's dance!","Tuyệt vời, mình cùng lắc lư nào"]],[a,b]=praise[stars%4];$("say").textContent=a+" ("+b+")";speak([en(a),vi(b+". "+word+" nghĩa là "+mean)],next);$("cat").setAttribute("class","happy")};
  const wrong=()=>{w.retry++;save();if(++tries>=3)return speak([en("Nice try! Let's play more.")],next);speak([en("Almost! Let's try together."),en(target)],listen)};
  const manual=()=>{if(!$("good")){const b=document.createElement("button");b.id="good";b.className="main";b.textContent="👪 Bé nói đúng rồi";b.onclick=good;$("btns").append(b)}};
  function listen(){
@@ -102,7 +126,7 @@ function learn(list,i){
   try{r.start()}catch(e){mood("","Chạm để MeoMeo nghe");retry()}
  }
  function retry(){if($("mic"))return;const b=document.createElement("button");b.id="mic";b.className="main";b.textContent="🎤 Nghe tớ nói";b.onclick=()=>{stop();silent=0;listen()};$("btns").append(b)}
- function ask(){speak(known?[en("Do you remember?"),en(sentence),en("Your turn!")]:[vi(mean+" tiếng Anh là"),en(word),en("Can you say "+word+"?")],listen)}
+ function ask(){speak(known?[en("Do you remember?"),vi("Cậu nhớ không? Câu này nói về "+mean),en(sentence),en("Your turn!")]:[vi(mean+" tiếng Anh là"),en(word),en("Can you say "+word+"?")],listen)}
  ask();
 }
 // Trò chuyện AI: nói xong thì tự nghe tiếp
