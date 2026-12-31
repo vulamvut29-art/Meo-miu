@@ -1,178 +1,135 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>MeoMeo AI English</title>
+<title>MeoMeo học tiếng Anh</title>
 <style>
-:root{color-scheme:light;--bg:#ffe3ef;--card:#fffaf5;--ink:#4a2450;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#2c1b3d;--card:#452c5c;--ink:#fff}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:ui-rounded,system-ui,sans-serif;text-align:center}
-main{max-width:440px;margin:auto;padding:8px 16px}
-#cat{display:block;margin:auto;animation:float 3s ease-in-out infinite}
-@keyframes float{50%{transform:translateY(-6px)}}
-.eye,#mouth,#tail{transform-box:fill-box;transform-origin:center}
-.eye{animation:blink 4s infinite}@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
-#tail{transform-origin:left bottom;animation:wag 2s infinite alternate}@keyframes wag{to{transform:rotate(14deg)}}
-.speaking #mouth{animation:talk .25s infinite alternate}@keyframes talk{to{transform:scaleY(2.5)}}
-#cat.listening{animation:tilt 1.6s ease-in-out infinite alternate}@keyframes tilt{to{transform:rotate(7deg)}}
-#cat.happy{animation:jump .5s 3}@keyframes jump{50%{transform:translateY(-22px)}}
-#state{min-height:26px;font-weight:700}
-#say{background:var(--card);border-radius:26px;padding:10px;font-size:21px;font-weight:800;min-height:56px}
-#pic{font-size:70px;line-height:1.3}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-button{font:800 20px ui-rounded,system-ui,sans-serif;border:0;border-radius:22px;padding:14px 8px;background:var(--card);color:var(--ink);box-shadow:0 5px 0 #0003}
-.main{grid-column:1/-1;background:#ff7fb0;color:#35081d}
-#parent{margin-top:18px;font-size:14px;opacity:.8}
-</style></head><body><main>
-<canvas id="cat" aria-label="MeoMeo"></canvas>
-<div id="state"></div><div id="say"></div><div id="pic"></div><div class="grid" id="btns"></div>
-<button id="parent">👪 Góc phụ huynh (giữ 2 giây)</button>
-</main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+html,body{margin:0;height:100%;overflow:hidden;background:#ffc4da;font-family:-apple-system,sans-serif;color:#4a2450;text-align:center;-webkit-user-select:none;user-select:none}
+#cat{position:fixed;top:0;left:0;width:100%;height:100%}
+#say{position:fixed;top:8px;left:12%;right:12%;background:#fffaf5;border-radius:22px;padding:8px 12px;font-size:20px;font-weight:800;z-index:2}
+#panel{position:fixed;left:0;right:0;bottom:0;max-height:40%;overflow:auto;-webkit-overflow-scrolling:touch;padding:4px 4px 14px;z-index:2}
+#state{font-weight:800;font-size:18px}
+button{font:800 19px -apple-system,sans-serif;border:0;border-radius:20px;margin:5px;padding:12px 16px;background:#fffaf5;color:#4a2450;box-shadow:0 5px 0 rgba(0,0,0,.18)}
+.main{background:#ff5fa2;color:#fff}.pick{font-size:56px;padding:8px 26px}
+#parent{position:fixed;top:40%;left:4px;z-index:2;opacity:.6}
+.eye,#mouth,.ear{transform-box:fill-box;transform-origin:center}
+.eye{animation:blink 4s infinite}@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.08)}}
+.joy{display:none}.happy .joy{display:block}.happy .open{display:none}
+.speaking #mouth{animation:talk .24s infinite alternate}@keyframes talk{to{transform:scaleY(2.6)}}
+.listening .ear{animation:ear .6s infinite alternate}@keyframes ear{to{transform:scale(1.15)}}
+</style></head><body>
+<svg id="cat" viewBox="0 0 400 300" preserveAspectRatio="xMidYMin meet">
+<path class="ear" d="M20 110L38 14L120 60ZM380 110L362 14L280 60Z" fill="#ff8fbc"/>
+<path d="M168 80l4-32 14 14 14-22 14 22 14-14 4 32Z" fill="#ffd23f"/>
+<g class="open" fill="#3a1c40"><g class="eye"><ellipse cx="120" cy="120" rx="33" ry="41"/><circle cx="133" cy="101" r="12" fill="#fff"/><circle cx="108" cy="140" r="6" fill="#fff"/></g><g class="eye"><ellipse cx="280" cy="120" rx="33" ry="41"/><circle cx="293" cy="101" r="12" fill="#fff"/><circle cx="268" cy="140" r="6" fill="#fff"/></g></g>
+<path class="joy" d="M88 128q32-40 64 0M248 128q32-40 64 0" fill="none" stroke="#3a1c40" stroke-width="10" stroke-linecap="round"/>
+<ellipse cx="70" cy="165" rx="28" ry="15" fill="#ff7fa8"/><ellipse cx="330" cy="165" rx="28" ry="15" fill="#ff7fa8"/>
+<path d="M189 148h22l-11 12Z" fill="#e0447f"/><ellipse id="mouth" cx="200" cy="178" rx="18" ry="8" fill="#9b2c4f"/>
+<path d="M12 145l44 9M12 182l44-8M388 145l-44 9M388 182l-44-8" stroke="#4a2450" stroke-width="4" stroke-linecap="round"/>
+</svg>
+<div id="say"></div><div id="panel"><div id="state"></div><div id="btns"></div></div><button id="parent">👪</button>
 <script>
-try{
- const c=document.getElementById("cat"),size=Math.min(innerWidth*.66,270),r=new THREE.WebGLRenderer({canvas:c,alpha:true,antialias:true});
- r.setPixelRatio(Math.min(devicePixelRatio,2));r.setSize(size,size);
- const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(35,1,.1,50);cam.position.set(0,0,8);
- sc.add(new THREE.HemisphereLight(0xffffff,0xb080a0,.9));const d=new THREE.DirectionalLight(0xffffff,.4);d.position.set(3,4,5);sc.add(d);
- const cat=new THREE.Group();sc.add(cat);
- const add=(g,col,x,y,z,sx=1,sy=1,sz=1,p=cat)=>{const m=new THREE.Mesh(g,new THREE.MeshPhongMaterial({color:col,shininess:30}));m.position.set(x,y,z);m.scale.set(sx,sy,sz);p.add(m);return m};
- const ball=s=>new THREE.SphereGeometry(s,32,24),pink=0xffb8d2,dark=0x3a1c40;
- add(ball(1.15),pink,0,.45,0,1.12,.95,1);
- const ears=[-1,1].map(s=>{const e=add(new THREE.ConeGeometry(.42,.8,24),pink,s*.82,1.4,0);e.rotation.z=-s*.4;return e});
- add(new THREE.ConeGeometry(.8,1.35,32),0xff5fa2,0,-1.15,0);
- const eyes=[-1,1].map(s=>{const e=add(ball(.21),dark,s*.45,.55,1.03,1,1.25,.6);add(ball(.06),0xffffff,.05,.08,.2,1,1,1,e);return e});
- const paws=[-1,1].map(s=>{add(ball(.18),0xff7fa8,s*.78,.2,.94,1.3,.8,.4);add(ball(.24),pink,s*.45,-1.8,.45,1.2,.7,1.3);return add(ball(.21),pink,s*.72,-.85,.3)});
- add(ball(.09),0xe0447f,0,.28,1.2);const mouth=add(ball(.14),0x9b2c4f,0,.04,1.11,1,.35,.5);
- add(new THREE.CylinderGeometry(.42,.36,.25,24),0xffd23f,0,1.55,0);[-.28,0,.28].forEach(x=>add(new THREE.ConeGeometry(.13,.4,16),0xffd23f,x,1.83,.1));
- [-1,1].forEach(s=>add(new THREE.ConeGeometry(.2,.4,16),0xb98cff,s*.2,-.62,.6).rotation.z=s*1.57);
- const tail=add(new THREE.TorusGeometry(.6,.14,12,32,3.6),pink,.95,-1.1,-.5);
- (function loop(t){
-  const m=c.getAttribute("class")||"";
-  cat.rotation.y=Math.sin(t/(m=="happy"?150:1400))*(m=="happy"?.7:.25);
-  mouth.scale.y=m=="speaking"?.35+Math.abs(Math.sin(t/90))*.8:.35;
-  ears.forEach(e=>e.scale.y=m=="listening"?1.3:1);
-  paws.forEach((p,i)=>p.position.y=m=="happy"?-.3+Math.sin(t/90+i*3)*.25:-.85);
-  eyes.forEach(e=>e.scale.y=t%4000<130?.15:1.25);tail.rotation.z=Math.sin(t/500)*.25-.6;
-  r.render(sc,cam);requestAnimationFrame(loop);
- })(0);
- c.onclick=()=>{c.setAttribute("class","happy");setTimeout(()=>{if(c.getAttribute("class")=="happy")c.setAttribute("class","")},1500)};
-}catch(e){document.getElementById("cat").replaceWith(Object.assign(document.createElement("div"),{id:"cat",textContent:"🐱👑"}))}
-const T={"👋 Hello":[["👋","hello","xin chào","Hello MeoMeo","halo"],["👋","goodbye","tạm biệt","Goodbye MeoMeo","bye|good bye"],["👍","yes","có, vâng","Yes, please","yeah|yet"],["🙅","no","không","No, thank you","know"]],
-"🐱 Animals":[["🐱","cat","con mèo","I see a cat","cats|cut"],["🐶","dog","con chó","I see a dog","dogs|doc"],["🐦","bird","con chim","I see a bird","birds|bud"],["🐟","fish","con cá","I see a fish","fis"]],
-"🎨 Colors":[["🔴","red","màu đỏ","It is red","read"],["🔵","blue","màu xanh dương","It is blue","blew"],["🟡","yellow","màu vàng","It is yellow","yello"],["🟢","green","màu xanh lá","It is green","grin"]],
-"🔢 Numbers":[["1️⃣","one","số một","I have one nose","won"],["2️⃣","two","số hai","I have two eyes","to|too"],["3️⃣","three","số ba","I see three cats","tree|free"]],
-"👨‍👩‍👧 Family":[["👩","mom","mẹ","I love my mom","mum|mommy"],["👨","dad","bố","I love my dad","daddy"],["👶","baby","em bé","The baby is small","babe"]],
-"🍚 Food":[["🥛","milk","sữa","I drink milk","milks"],["🍚","rice","cơm","I eat rice","rise"],["🥚","egg","quả trứng","I like eggs","eggs|ag"]],
-"👃 Body":[["👀","eyes","đôi mắt","These are my eyes","eye|i|ice"],["👃","nose","cái mũi","This is my nose","knows|no"],["✋","hand","bàn tay","Clap your hands","hands|and"]],
-"🧸 Toys":[["⚽","ball","quả bóng","Throw the ball","bowl"],["🚗","car","xe ô tô","The car goes beep beep","cars|ka"],["🧸","teddy","gấu bông","Hug the teddy","teddy bear|daddy"]],
-"😊 Feelings":[["😊","happy","vui","I am happy","hapy"],["😢","sad","buồn","I am sad","said"],["😴","sleepy","buồn ngủ","I am sleepy","sleep"]],
-"🤸 Actions":[["🦘","jump","nhảy","Jump like a rabbit","jum"],["👏","clap","vỗ tay","Clap clap clap","clamp|club"],["🏃","run","chạy","Run run run","ron|one"]]};
-const $=id=>document.getElementById(id),S=window.speechSynthesis,R=window.SpeechRecognition||window.webkitSpeechRecognition,KEY="meomeo";
-let data={words:{},mins:0,sessions:0,limit:10,mic:true};
-try{Object.assign(data,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}};
-let run=0,rec,start=0,stars=0;
-const mood=(c,t)=>{$("cat").setAttribute("class",c);$("state").textContent=t||""};
-function stop(){run++;if(rec){rec.abort();rec=null}S&&S.cancel();mood("")}
-function endSession(){if(start){data.mins+=(Date.now()-start)/60000;start=0;save()}}
-// Chỉ bắt đầu nghe sau khi MeoMeo nói xong, để không nghe chính mình
+var T={"🐱 Con vật":"🐱,cat,con mèo;🐶,dog,con chó;🐟,fish,con cá;🐦,bird,con chim;🐰,rabbit,con thỏ;🐘,elephant,con voi",
+"🍎 Trái cây":"🍎,apple,quả táo;🍌,banana,quả chuối;🍊,orange,quả cam;🍇,grapes,quả nho;🍓,strawberry,quả dâu",
+"🎨 Màu sắc":"🔴,red,màu đỏ;🔵,blue,màu xanh dương;🟡,yellow,màu vàng;🟢,green,màu xanh lá",
+"👨‍👩‍👧 Gia đình":"👩,mom,mẹ;👨,dad,bố;👶,baby,em bé;👵,grandma,bà",
+"👃 Cơ thể":"👀,eyes,đôi mắt;👃,nose,cái mũi;👄,mouth,cái miệng;✋,hand,bàn tay",
+"🧸 Đồ chơi":"⚽,ball,quả bóng;🚗,car,xe ô tô;🧸,teddy,gấu bông;🎈,balloon,bóng bay",
+"😊 Cảm xúc":"😊,happy,vui;😢,sad,buồn;😴,sleepy,buồn ngủ"};
+Object.keys(T).forEach(function(k){T[k]=T[k].split(";").map(function(x){return x.split(",")})});
+var $=function(i){return document.getElementById(i)},S=window.speechSynthesis,AC=window.AudioContext||window.webkitAudioContext;
+var URL_AI="https://meomeo-ai.vulamvut29.workers.dev",data={url:URL_AI,code:"",limit:10},ctx,run=0,stopRec,stars=0,start=0;
+try{Object.assign(data,JSON.parse(localStorage.getItem("meomeo")))}catch(e){}
+data.url=data.url||URL_AI;
+function save(){try{localStorage.setItem("meomeo",JSON.stringify(data))}catch(e){}}
+function unlock(){if(!ctx&&AC)ctx=new AC();if(ctx&&ctx.state=="suspended")ctx.resume()}
+function meow(){if(!ctx)return;var o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;o.type="triangle";o.frequency.setValueAtTime(600,t);o.frequency.linearRampToValueAtTime(1050,t+.15);o.frequency.linearRampToValueAtTime(700,t+.45);g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(.2,t+.08);g.gain.linearRampToValueAtTime(.001,t+.5);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+.5)}
+function mood(c,t){$("cat").setAttribute("class",c);$("state").textContent=t||""}
+function stop(){run++;if(stopRec)stopRec(true);if(S)S.cancel();mood("")}
+function en(t){return [t,"en-US"]}function vi(t){return [t,"vi-VN"]}
 function speak(parts,then){
- const n=run;let done=false;mood("speaking","💬 MeoMeo đang nói");
- const finish=()=>{if(done||n!=run)return;done=true;mood("");then&&setTimeout(()=>n==run&&then(),350)};
- if(!S)return finish();S.cancel();
- parts.forEach(([text,lang],i)=>{
-  const u=new SpeechSynthesisUtterance(text);u.lang=lang;u.pitch=1.45;u.rate=lang=="en-US"?.72:.95;
-  const vs=S.getVoices().filter(v=>v.lang.replace("_","-").startsWith(lang.slice(0,2)));
-  const v=vs.find(v=>/Samantha|Ava|Linh/.test(v.name))||vs[0];if(v)u.voice=v;
-  if(i==parts.length-1)u.onend=u.onerror=finish;S.speak(u);
- });
- setTimeout(finish,3000+parts.join(" ").length*130);
+ var n=run,done=false;mood("speaking");
+ function end(){if(done||n!=run)return;done=true;mood("");if(then)setTimeout(function(){if(n==run)then()},300)}
+ if(!S)return end();S.cancel();
+ parts.forEach(function(p,i){var u=new SpeechSynthesisUtterance(p[0]);u.lang=p[1];u.pitch=1.8;u.rate=p[1]=="en-US"?.8:1;
+  if(i==parts.length-1)u.onend=u.onerror=end;S.speak(u)});
+ setTimeout(end,3000+parts.join(" ").length*120);
 }
-const en=t=>[t,"en-US"],vi=t=>[t,"vi-VN"];
-function screen(text,pic,btns){stop();$("say").textContent=text;$("pic").textContent=pic||"";$("btns").innerHTML="";
- (btns||[]).forEach(([l,f,c])=>{const b=document.createElement("button");b.textContent=l;b.onclick=f;b.className=c||"";$("btns").append(b)})}
-function home(){
- endSession();
- screen("Hello! I’m MeoMeo!","👑",Object.keys(T).map(k=>["▶ "+k,()=>{start=Date.now();stars=0;data.sessions++;save();learn(T[k],0);}]).concat([["💬 Talk with me",talk,"main"]]));
+function screen(text,list){stop();$("say").textContent=text;$("btns").innerHTML="";
+ (list||[]).forEach(function(x){var b=document.createElement("button");b.textContent=x[0];b.className=x[2]||"";b.onclick=function(){unlock();x[1]()};$("btns").appendChild(b)})}
+function add(label,fn,cls){var b=document.createElement("button");b.textContent=label;b.className=cls||"";b.onclick=function(){unlock();fn()};$("btns").appendChild(b)}
+var HOME=["🏠 Về nhà",function(){home()}];
+function home(){start=0;screen("Meo meo! Cậu muốn chơi gì nào?",Object.keys(T).map(function(k){return [k,function(){begin();learn(T[k],0)}]}).concat([["🎲 Trò chơi",function(){begin();play(0)},"main"],["💬 Trò chuyện",function(){begin();chat([])},"main"]]))}
+function begin(){start=Date.now();stars=0;meow()}
+function over(){return Date.now()-start>data.limit*60000}
+function bye(){screen("Cậu giỏi quá! "+"⭐".repeat(Math.min(stars,8)),[HOME]);speak([en("Great job! Bye bye!"),vi("Mình nghỉ mắt một chút nhé")])}
+/* Ghi âm: chạy được trên Safari cũ */
+function record(done){
+ var md=navigator.mediaDevices,n=run;
+ if(!md||!md.getUserMedia||!ctx)return mood("","Máy này không ghi âm được. Mở bằng Safari nhé");
+ md.getUserMedia({audio:true}).then(function(stream){
+  function off(){stream.getTracks().forEach(function(t){t.stop()})}
+  if(n!=run)return off();
+  var src=ctx.createMediaStreamSource(stream),node=ctx.createScriptProcessor(4096,1,1),chunks=[],t0=Date.now(),heard=0,ended=false;
+  stopRec=function(cancel){if(ended)return;ended=true;stopRec=null;node.disconnect();src.disconnect();off();
+   if(cancel)return;mood("","💭 Tớ nghĩ đã…");if(!heard)return done(null);done(wav(chunks,ctx.sampleRate))};
+  node.onaudioprocess=function(e){var d=new Float32Array(e.inputBuffer.getChannelData(0)),m=0,i,now=Date.now();chunks.push(d);
+   for(i=0;i<d.length;i+=8)m=Math.max(m,Math.abs(d[i]));if(m>.06)heard=now;
+   if(stopRec&&(now-t0>6000||(heard&&now-heard>1300)))stopRec()};
+  src.connect(node);node.connect(ctx.destination);mood("listening","👂 Tớ đang nghe 🎙️");
+  add("✅ Tớ nói xong",function(){if(stopRec)stopRec()},"main");
+ }).catch(function(){mood("","Bố mẹ cho phép micro giúp tớ nhé")});
 }
-function finish(){endSession();screen("Good job! ⭐".concat("⭐".repeat(Math.min(stars,7))),"😴",[["🏠 Về nhà",home,"main"]]);speak([en("Good job, sweetheart! See you soon!"),vi("Mình nghỉ mắt một chút nhé")])}
-const norm=s=>" "+s.toLowerCase().replace(/[^a-z ]/g," ").replace(/\s+/g," ").trim()+" ";
+function wav(chunks,rate){
+ var all=[],i,j;chunks.forEach(function(c){for(j=0;j<c.length;j++)all.push(c[j])});
+ var step=rate/16000,len=Math.floor(all.length/step),v=new DataView(new ArrayBuffer(44+len*2));
+ function str(o,s){for(var k=0;k<s.length;k++)v.setUint8(o+k,s.charCodeAt(k))}
+ str(0,"RIFF");v.setUint32(4,36+len*2,true);str(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,"data");v.setUint32(40,len*2,true);
+ for(i=0;i<len;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,all[Math.floor(i*step)]))*32767,true);
+ var b=new Uint8Array(v.buffer),s="";for(i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);return btoa(s);
+}
+function post(body,ok){var n=run;body.code=data.code;
+ fetch(data.url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
+ .then(function(r){return r.json()}).then(function(j){if(n!=run)return;if(j.error)throw new Error(j.error);ok(j)})
+ .catch(function(e){if(n==run)mood("","Lỗi: "+e.message+". Thử lại nhé")})}
+function listen(ok){record(function(a){if(!a){mood("","Tớ chưa nghe thấy, nói to hơn nhé");return}post({audio:a},function(j){if(typeof j.text!="string"){mood("","Bố mẹ cần cập nhật Worker");return}ok(j.text)})})}
+/* Chấm sao: so chữ máy nghe được với từ mẫu */
+function dist(a,b){var p=[],i,j,q;for(j=0;j<=b.length;j++)p[j]=j;for(i=1;i<=a.length;i++){q=[i];for(j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]==b[j-1]?0:1));p=q}return p[b.length]}
+function score(text,word){var w=text.toLowerCase().replace(/[^a-z ]/g,"").split(" ");if(w.indexOf(word)>=0||w.indexOf(word+"s")>=0)return 3;return w.some(function(x){return x&&dist(x,word)<=Math.max(1,Math.floor(word.length/3))})?2:1}
 function learn(list,i){
- if(i>=list.length||Date.now()-start>data.limit*60000)return finish();
- const [p,word,mean,sentence,alt]=list[i],w=data.words[word]||(data.words[word]={ok:0,retry:0});
- const known=w.ok>0,target=known?sentence:word;
- let tries=0,silent=0;
- const controls=[["🔊 Nghe lại",()=>{stop();ask()}],["⏸ Dừng",()=>pause()]];
- screen(target,p,controls);
- const next=()=>learn(list,i+1);
- const pause=()=>screen("MeoMeo đang chờ cậu",p,[["▶ Tiếp tục",()=>learn(list,i),"main"],["🏠 Về nhà",home,"main"]]);
- const good=()=>{stop();w.ok++;stars++;save();mood("happy","⭐");const praise=[["Wow! That's right!","Đúng rồi, cậu giỏi quá"],["Yay! High five!","Đập tay với tớ nào"],["Super star!","Cậu là ngôi sao nhỏ"],["Amazing! Let's dance!","Tuyệt vời, mình cùng lắc lư nào"]],[a,b]=praise[stars%4];$("say").textContent=a+" ("+b+")";speak([en(a),vi(b+". "+word+" nghĩa là "+mean)],next);$("cat").setAttribute("class","happy")};
- const wrong=()=>{w.retry++;save();if(++tries>=3)return speak([en("Nice try! Let's play more.")],next);speak([en("Almost! Let's try together."),en(target)],listen)};
- const manual=()=>{if(!$("good")){const b=document.createElement("button");b.id="good";b.className="main";b.textContent="👪 Bé nói đúng rồi";b.onclick=good;$("btns").append(b)}};
- function listen(){
-  if(!R||!data.mic){mood("","Micro đang tắt");return manual()}
-  const n=run;let got=false,err="";
-  const r=rec=new R();r.lang="en-US";r.maxAlternatives=5;
-  r.onstart=()=>{if(n==run)mood("listening","👂 MeoMeo đang nghe 🎙️")};
-  r.onresult=e=>{if(n!=run||got)return;got=true;mood("","💭");
-   const heard=[...e.results[0]].map(a=>norm(a.transcript));
-   [word,...alt.split("|")].some(x=>heard.some(h=>h.includes(norm(x))))?good():wrong()};
-  r.onerror=e=>{err=e.error};
-  r.onend=()=>{if(n!=run||got)return;manual();
-   if(err&&err!="no-speech"){mood("","Micro chưa nghe được. Chạm nút bên dưới");return retry()}
-   if(++silent<2)return speak([en("Can you say "+word+"?")],listen);
-   mood("","Micro đã tắt. Chạm để nghe tiếp");retry()};
-  try{r.start()}catch(e){mood("","Chạm để MeoMeo nghe");retry()}
- }
- function retry(){if($("mic"))return;const b=document.createElement("button");b.id="mic";b.className="main";b.textContent="🎤 Nghe tớ nói";b.onclick=()=>{stop();silent=0;listen()};$("btns").append(b)}
- function ask(){speak(known?[en("Do you remember?"),vi("Cậu nhớ không? Câu này nói về "+mean),en(sentence),en("Your turn!")]:[vi(mean+" tiếng Anh là"),en(word),en("Can you say "+word+"?")],listen)}
- ask();
+ if(i>=list.length||over())return bye();
+ var p=list[i][0],word=list[i][1],mean=list[i][2];
+ function next(){learn(list,i+1)}
+ function intro(){speak([vi("Đây là "+mean+". Tiếng Anh là"),en(word),vi("Chạm vào tớ rồi nói theo nhé")])}
+ function talk(){screen(p+" "+word,[HOME]);listen(function(text){
+  var s=score(text,word);stars+=s;meow();
+  screen("⭐".repeat(s)+(text?" Tớ nghe: "+text:""),[["🎤 Nói lại",talk],["Từ tiếp ▶",next,"main"],HOME]);mood("happy");
+  speak(s==3?[en("Purr-fect! "+word+"!"),vi("Cậu nói hay quá")]:s==2?[en("So close! "+word),vi("Gần đúng rồi, giỏi lắm")]:[en("Good try! "+word),vi("Cậu dũng cảm lắm, nghe tớ nói lại nè")])})}
+ screen(p+" "+word+" = "+mean,[[p,intro,"pick"],["🎤 Tớ nói",talk,"main"],["Bỏ qua ▶",next],HOME]);intro();
 }
-// Trò chuyện AI: nói xong thì tự nghe tiếp
-function talk(){
- if(!data.url)return screen("Bố mẹ cài đặt AI trong Góc phụ huynh nhé","🔧",[["🏠 Về nhà",home,"main"]]);
- start=Date.now();data.sessions++;save();let hist=[];
- const bar=[["🎤 Nghe tớ nói",()=>{stop();listen()},"main"],["⏹ Dừng",home,"main"]];
- const show=(t,p)=>{$("say").textContent=t;$("pic").textContent=p||""};
- screen("Hello, my little princess!","💬",bar);
- function listen(){
-  if(Date.now()-start>data.limit*60000)return finish();
-  if(!R||!data.mic)return mood("","Micro không dùng được");
-  const n=run,r=rec=new R();let got=false;r.lang="en-US";
-  r.onstart=()=>{if(n==run)mood("listening","👂 I’m listening… 🎙️")};
-  r.onresult=e=>{if(n!=run||got)return;got=true;ask(e.results[0][0].transcript)};
-  r.onend=()=>{if(n==run&&!got)mood("","Chạm 🎤 để nói tiếp")};
-  try{r.start()}catch(e){mood("","Chạm 🎤 để nói")}
- }
- async function ask(q){
-  const n=run;mood("","💭 Let me think…");show("Cậu nói: "+q);
-  hist.push({role:"user",content:q});
-  const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);
-  try{
-   const r=await fetch(data.url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:data.code,messages:hist.slice(-6)}),signal:c.signal});
-   const a=await r.json();if(!r.ok)throw new Error(a.error);
-   if(n!=run)return;
-   hist.push({role:"assistant",content:a.en});show(a.en+(a.vi?" ("+a.vi+")":""),"💬");
-   speak(a.vi?[en(a.en),vi(a.vi)]:[en(a.en)],listen);
-  }catch(e){if(n==run){hist.pop();mood("","Lỗi: "+e.message+". Chạm 🎤 thử lại")}}
-  finally{clearTimeout(t)}
- }
- speak([en("Hello, my little princess! How are you today?")],listen);
+function mix(a){return a.map(function(x){return [Math.random(),x]}).sort(function(a,b){return a[0]-b[0]}).map(function(x){return x[1]})}
+function play(r){
+ if(r>=8||over())return bye();
+ function win(){stars++;meow();screen("Yay! ⭐ Giỏi quá!",[["Chơi tiếp ▶",function(){play(r+1)},"main"],HOME]);mood("happy");speak([en("Yay! High five!"),vi("Đập tay nào")])}
+ if(r%3==2){var a=mix([["🐰","Jump like a rabbit!","Nhảy như thỏ nào"],["👏","Clap your hands!","Vỗ tay nào"],["👃","Touch your nose!","Chạm vào mũi nào"],["🐦","Fly like a bird!","Bay như chim nào"],["😄","Big smile!","Cười thật tươi nào"]])[0];
+  screen(a[0]+" "+a[1],[["✅ Tớ làm rồi",win,"main"],HOME]);return speak([en(a[1]),vi(a[2])])}
+ var keys=Object.keys(T),three=mix(T[keys[Math.floor(Math.random()*keys.length)]]).slice(0,3),x=three[Math.floor(Math.random()*3)];
+ function ask(){speak([vi("Cậu tìm giúp tớ"),en(x[1])])}
+ screen("Tìm: "+x[1],mix(three).map(function(y){return [y[0],function(){if(y===x)return win();speak([vi("Chưa đúng, thử lại nhé"),en(x[1])])},"pick"]}).concat([["🔊",ask],HOME]));ask();
 }
-let hold;const P=$("parent");
-P.onpointerdown=()=>hold=setTimeout(parent,2000);P.onpointerup=P.onpointerleave=P.onpointercancel=()=>clearTimeout(hold);
-P.style.webkitUserSelect="none";P.style.webkitTouchCallout="none";
-function parent(){
- endSession();
- const all=Object.entries(data.words),good=all.filter(([,w])=>w.ok>w.retry).map(x=>x[0]),more=all.filter(([,w])=>w.retry>=w.ok&&w.retry).map(x=>x[0]);
- screen(`Buổi học: ${data.sessions}. Tổng: ${Math.round(data.mins)} phút. Máy nhận ra tốt: ${good.join(", ")||"chưa có"}. Cần luyện: ${more.join(", ")||"chưa có"}.`,"",[
-  [`⏱ ${data.limit} phút`,()=>{data.limit=data.limit>=15?5:data.limit+5;save();parent()}],
-  [data.mic?"🎙 Micro: bật":"🔇 Micro: tắt",()=>{data.mic=!data.mic;save();parent()}],
-  ["🗑 Xóa dữ liệu",()=>{data={words:{},mins:0,sessions:0,limit:10,mic:true};save();parent()}],
-  ["🔗 Cài đặt AI",()=>{const u=prompt("Địa chỉ Worker (https://...)",data.url||"");if(u!==null)data.url=u.trim();const c=prompt("Mã gia đình",data.code||"");if(c!==null)data.code=c.trim();save()}],
-  ["🏠 Về nhà",home]]);
+function chat(hist){
+ if(over())return bye();
+ function turn(){screen($("say").textContent,[HOME]);listen(function(text){
+  if(!text)return mood("","Nói lại giúp tớ nhé");
+  hist.push({role:"user",content:text});
+  post({messages:hist.slice(-6)},function(j){hist.push({role:"assistant",content:j.en});screen(j.en+(j.vi?" ("+j.vi+")":""),[["🎤 Tớ nói",turn,"main"],HOME]);speak(j.vi?[en(j.en),vi(j.vi)]:[en(j.en)],turn)})})}
+ if(hist.length)return turn();
+ screen("Hello! How are you? (Cậu khỏe không?)",[["🎤 Tớ nói",turn,"main"],HOME]);speak([en("Hello! How are you?"),vi("Cậu khỏe không?")],turn);
 }
-document.addEventListener("visibilitychange",()=>{if(document.hidden&&start)home()});
+$("cat").onclick=function(){unlock();meow();if(!$("cat").getAttribute("class")){mood("happy","💕 Purr purr");setTimeout(function(){if($("cat").getAttribute("class")=="happy")mood("")},1200)}};
+function parent(){screen("Bố mẹ: mỗi buổi "+data.limit+" phút",[["🔑 Nhập mật mã AI",function(){var c=prompt("Mật mã CODE",data.code);if(c!==null){data.code=c.trim();save()}}],["⏱ Đổi thời lượng",function(){data.limit=data.limit>=15?5:data.limit+5;save();parent()}],HOME])}
+var hold,P=$("parent");
+["touchstart","mousedown"].forEach(function(e){P.addEventListener(e,function(ev){ev.preventDefault();clearTimeout(hold);hold=setTimeout(parent,1500)})});
+["touchend","touchcancel","mouseup"].forEach(function(e){P.addEventListener(e,function(){clearTimeout(hold)})});
+document.addEventListener("visibilitychange",function(){if(document.hidden)home()});
 home();
 </script></body></html>
