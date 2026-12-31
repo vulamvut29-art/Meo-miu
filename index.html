@@ -16,8 +16,19 @@ button{font:800 19px -apple-system,sans-serif;border:0;border-radius:20px;margin
 .joy{display:none}.happy .joy{display:block}.happy .open{display:none}
 .speaking #mouth{animation:talk .24s infinite alternate}@keyframes talk{to{transform:scaleY(2.6)}}
 .listening .ear{animation:ear .6s infinite alternate}@keyframes ear{to{transform:scale(1.15)}}
+#face,.paw,.star{transform-origin:200px 150px}#face{animation:breathe 3s ease-in-out infinite}@keyframes breathe{50%{transform:translateY(4px) rotate(1deg)}}
+.paw,.star{display:none}.paw{fill:#ffdbe9;stroke:#e0709c;stroke-width:3}
+.cheer .joy,.laugh .joy{display:block}.cheer .open,.laugh .open{display:none}
+.happy #face,.cheer #face{animation:jump .5s infinite}@keyframes jump{50%{transform:translateY(-16px)}}
+.cheer .paw,.cheer .star,.happy .star{display:block}.cheer .paw{animation:clap .3s infinite alternate}@keyframes clap{to{transform:translateY(-14px)}}
+.laugh #face{animation:shake .2s infinite alternate}@keyframes shake{to{transform:rotate(3deg)}}
+.surprised .eye{animation:none;transform:scale(1.18)}.surprised #mouth{transform:scale(.8,2.6)}.surprised .ear{transform:scale(1.18)}
+.curious #face,.listening #face{animation:none;transform:rotate(7deg)}.curious .ear+.ear{transform:scale(1.2)}
+.think .eye{animation:none;transform:translateY(-10px)}.think .paw.one{display:block}
+.gentle #face{animation:none;transform:translateY(8px) rotate(-4deg)}
+.sleepy .eye{animation:none;transform:scaleY(.1)}.sleepy #mouth{animation:yawn 2.5s infinite}@keyframes yawn{50%{transform:scale(1.2,3)}}
 </style></head><body>
-<svg id="cat" viewBox="0 0 400 300" preserveAspectRatio="xMidYMin meet">
+<svg id="cat" viewBox="0 0 400 300" preserveAspectRatio="xMidYMin meet"><g id="face">
 <path class="ear" d="M20 110L38 14L120 60ZM380 110L362 14L280 60Z" fill="#ff8fbc"/>
 <path d="M168 80l4-32 14 14 14-22 14 22 14-14 4 32Z" fill="#ffd23f"/>
 <g class="open" fill="#3a1c40"><g class="eye"><ellipse cx="120" cy="120" rx="33" ry="41"/><circle cx="133" cy="101" r="12" fill="#fff"/><circle cx="108" cy="140" r="6" fill="#fff"/></g><g class="eye"><ellipse cx="280" cy="120" rx="33" ry="41"/><circle cx="293" cy="101" r="12" fill="#fff"/><circle cx="268" cy="140" r="6" fill="#fff"/></g></g>
@@ -25,7 +36,7 @@ button{font:800 19px -apple-system,sans-serif;border:0;border-radius:20px;margin
 <ellipse cx="70" cy="165" rx="28" ry="15" fill="#ff7fa8"/><ellipse cx="330" cy="165" rx="28" ry="15" fill="#ff7fa8"/>
 <path d="M189 148h22l-11 12Z" fill="#e0447f"/><ellipse id="mouth" cx="200" cy="178" rx="18" ry="8" fill="#9b2c4f"/>
 <path d="M12 145l44 9M12 182l44-8M388 145l-44 9M388 182l-44-8" stroke="#4a2450" stroke-width="4" stroke-linecap="round"/>
-</svg>
+</g><g class="paw one"><circle cx="230" cy="215" r="20"/></g><g class="paw"><circle cx="165" cy="220" r="20"/><circle cx="212" cy="220" r="20"/></g><g class="star" fill="#ffd23f" font-size="34"><text x="10" y="60">⭐</text><text x="355" y="60">⭐</text></g></svg>
 <div id="say"></div><div id="panel"><div id="state"></div><div id="btns"></div></div><button id="parent">👪</button>
 <script>
 var T={"🐱 Con vật":"🐱,cat,con mèo;🐶,dog,con chó;🐟,fish,con cá;🐦,bird,con chim;🐰,rabbit,con thỏ;🐘,elephant,con voi",
@@ -46,8 +57,11 @@ function meow(){if(!ctx)return;var o=ctx.createOscillator(),g=ctx.createGain(),t
 function mood(c,t){$("cat").setAttribute("class",c);$("state").textContent=t||""}
 function stop(){run++;if(stopRec)stopRec(true);if(S)S.cancel();mood("")}
 function en(t){return [t,"en-US"]}function vi(t){return [t,"vi-VN"]}
+var emo="";
+function splitName(parts){var out=[];parts.forEach(function(p){if(p[1]!="en-US")return out.push(p);p[0].split(/\b(La+)\b/).forEach(function(t){if(/^La+$/.test(t))out.push(["La","vi-VN"]);else if(/[a-z0-9]/i.test(t))out.push([t,"en-US"])})});return out}
 function speak(parts,then){
- var n=run,done=false;mood("speaking");
+ var n=run,done=false;mood("speaking "+(emo||""));emo="";
+ parts=splitName(parts);
  function end(){if(done||n!=run)return;done=true;mood("");if(then)setTimeout(function(){if(n==run)then()},300)}
  if(!S)return end();S.cancel();
  parts.forEach(function(p,i){var u=new SpeechSynthesisUtterance(p[0]);u.lang=p[1];u.pitch=1.8;u.rate=p[1]=="en-US"?.8:1;
@@ -58,10 +72,10 @@ function screen(text,list){stop();$("say").textContent=text;$("btns").innerHTML=
  (list||[]).forEach(function(x){var b=document.createElement("button");b.textContent=x[0];b.className=x[2]||"";b.onclick=function(){unlock();x[1]()};$("btns").appendChild(b)})}
 function add(label,fn,cls){var b=document.createElement("button");b.textContent=label;b.className=cls||"";b.onclick=function(){unlock();fn()};$("btns").appendChild(b)}
 var HOME=["🏠 Về nhà",function(){home()}];
-function home(){start=0;screen("Meo meo! Cậu muốn chơi gì nào?",Object.keys(T).map(function(k){return [k,function(){begin();learn(T[k],0)}]}).concat([["🎲 Trò chơi",function(){begin();play(0)},"main"],["💬 Trò chuyện",function(){begin();chat([])},"main"]]))}
+function home(){start=0;screen("Meo meo! La muốn chơi gì nào?",Object.keys(T).map(function(k){return [k,function(){begin();learn(T[k],0)}]}).concat([["🎲 Trò chơi",function(){begin();play(0)},"main"]].concat(Object.keys(TOPICS).map(function(k){return [k,function(){begin();chat(k)},"main"]}))))}
 function begin(){start=Date.now();stars=0;meow()}
 function over(){return Date.now()-start>data.limit*60000}
-function bye(){screen("Cậu giỏi quá! "+"⭐".repeat(Math.min(stars,8)),[HOME]);speak([en("Great job! Bye bye!"),vi("Mình nghỉ mắt một chút nhé")])}
+function bye(){screen("La giỏi quá! "+"⭐".repeat(Math.min(stars,8)),[HOME]);emo="sleepy";speak([en("Great job! Bye bye!"),vi("Mình nghỉ mắt một chút nhé")])}
 /* Ghi âm: chạy được trên Safari cũ */
 function record(done){
  var md=navigator.mediaDevices,n=run;
@@ -71,10 +85,10 @@ function record(done){
   if(n!=run)return off();
   var src=ctx.createMediaStreamSource(stream),node=ctx.createScriptProcessor(4096,1,1),chunks=[],t0=Date.now(),heard=0,ended=false;
   stopRec=function(cancel){if(ended)return;ended=true;stopRec=null;node.disconnect();src.disconnect();off();
-   if(cancel)return;mood("","💭 Tớ nghĩ đã…");if(!heard)return done(null);done(wav(chunks,ctx.sampleRate))};
+   if(cancel)return;mood("think","💭 Tớ nghĩ đã…");if(!heard)return done(null);done(wav(chunks,ctx.sampleRate))};
   node.onaudioprocess=function(e){var d=new Float32Array(e.inputBuffer.getChannelData(0)),m=0,i,now=Date.now();chunks.push(d);
    for(i=0;i<d.length;i+=8)m=Math.max(m,Math.abs(d[i]));if(m>.06)heard=now;
-   if(stopRec&&(now-t0>6000||(heard&&now-heard>1300)))stopRec()};
+   if(stopRec&&(now-t0>8000||(heard&&now-heard>1600)))stopRec()};
   src.connect(node);node.connect(ctx.destination);mood("listening","👂 Tớ đang nghe 🎙️");
   add("✅ Tớ nói xong",function(){if(stopRec)stopRec()},"main");
  }).catch(function(){mood("","Bố mẹ cho phép micro giúp tớ nhé")});
@@ -91,7 +105,7 @@ function post(body,ok){var n=run;body.code=data.code;
  fetch(data.url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
  .then(function(r){return r.json()}).then(function(j){if(n!=run)return;if(j.error)throw new Error(j.error);ok(j)})
  .catch(function(e){if(n==run)mood("","Lỗi: "+e.message+". Thử lại nhé")})}
-function listen(ok){record(function(a){if(!a){mood("","Tớ chưa nghe thấy, nói to hơn nhé");return}post({audio:a},function(j){if(typeof j.text!="string"){mood("","Bố mẹ cần cập nhật Worker");return}ok(j.text)})})}
+function listen(ok,quiet,lang){record(function(a){if(!a){if(quiet)return quiet();mood("gentle","Không sao đâu La, bấm nút nói lại nhé");return}post({audio:a,lang:lang},function(j){if(typeof j.text!="string"){mood("","Bố mẹ cần cập nhật Worker");return}ok(j.text)})})}
 /* Chấm sao: so chữ máy nghe được với từ mẫu */
 function dist(a,b){var p=[],i,j,q;for(j=0;j<=b.length;j++)p[j]=j;for(i=1;i<=a.length;i++){q=[i];for(j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]==b[j-1]?0:1));p=q}return p[b.length]}
 function score(text,word){var w=text.toLowerCase().replace(/[^a-z ]/g,"").split(" ");if(w.indexOf(word)>=0||w.indexOf(word+"s")>=0)return 3;return w.some(function(x){return x&&dist(x,word)<=Math.max(1,Math.floor(word.length/3))})?2:1}
@@ -102,8 +116,8 @@ function learn(list,i){
  function intro(){speak([vi("Đây là "+mean+". Tiếng Anh là"),en(word),vi("Chạm vào tớ rồi nói theo nhé")])}
  function talk(){screen(p+" "+word,[HOME]);listen(function(text){
   var s=score(text,word);stars+=s;meow();
-  screen("⭐".repeat(s)+(text?" Tớ nghe: "+text:""),[["🎤 Nói lại",talk],["Từ tiếp ▶",next,"main"],HOME]);mood("happy");
-  speak(s==3?[en("Purr-fect! "+word+"!"),vi("Cậu nói hay quá")]:s==2?[en("So close! "+word),vi("Gần đúng rồi, giỏi lắm")]:[en("Good try! "+word),vi("Cậu dũng cảm lắm, nghe tớ nói lại nè")])})}
+  screen("⭐".repeat(s)+(text?" Tớ nghe: "+text:""),[["🎤 Nói lại",talk],["Từ tiếp ▶",next,"main"],HOME]);
+  emo="cheer";speak(s==3?[en("Purr-fect, La! "+word+"!"),vi("Cậu nói hay quá")]:s==2?[en("So close! "+word),vi("Gần đúng rồi, giỏi lắm")]:[en("Good try! "+word),vi("Cậu dũng cảm lắm, nghe tớ nói lại nè")])},null,"en")}
  screen(p+" "+word+" = "+mean,[[p,intro,"pick"],["🎤 Tớ nói",talk,"main"],["Bỏ qua ▶",next],HOME]);intro();
 }
 function mix(a){return a.map(function(x){return [Math.random(),x]}).sort(function(a,b){return a[0]-b[0]}).map(function(x){return x[1]})}
@@ -116,14 +130,23 @@ function play(r){
  function ask(){speak([vi("Cậu tìm giúp tớ"),en(x[1])])}
  screen("Tìm: "+x[1],mix(three).map(function(y){return [y[0],function(){if(y===x)return win();speak([vi("Chưa đúng, thử lại nhé"),en(x[1])])},"pick"]}).concat([["🔊",ask],HOME]));ask();
 }
-function chat(hist){
- if(over())return bye();
- function turn(){screen($("say").textContent,[HOME]);listen(function(text){
-  if(!text)return mood("","Nói lại giúp tớ nhé");
-  hist.push({role:"user",content:text});
-  post({messages:hist.slice(-6)},function(j){hist.push({role:"assistant",content:j.en});screen(j.en+(j.vi?" ("+j.vi+")":""),[["🎤 Tớ nói",turn,"main"],HOME]);speak(j.vi?[en(j.en),vi(j.vi)]:[en(j.en)],turn)})})}
- if(hist.length)return turn();
- screen("Hello! How are you? (Cậu khỏe không?)",[["🎤 Tớ nói",turn,"main"],HOME]);speak([en("Hello! How are you?"),vi("Cậu khỏe không?")],turn);
+var TOPICS={"💬 Nói chuyện":["buổi sáng và ăn uống","thời tiết","màu La thích","đồ chơi","cảm xúc hôm nay","con vật","gia đình","cánh cửa thần kỳ"],
+"📖 Kể chuyện":["kể một chuyện rất ngắn, cho La chọn bạn thỏ hay bạn gấu"],"🛒 Đi chợ":["đóng vai đi siêu thị mua trái cây"],"🦁 Sở thú":["giả vờ đi sở thú, bắt chước tiếng kêu"],"🔷 Hình và số":["đếm số và tìm hình tròn, hình vuông quanh La"]};
+var used=[];
+function chat(key){
+ var hist=[],silent=0,last=null;
+ function buttons(){return [["🎤 Tớ nói",function(){silent=0;turn()},"main"],["🔊 Nghe lại",function(){if(last)say(last)}],["⏸ Nghỉ",pause],HOME]}
+ function pause(){screen("MeoMeo chờ La nhé",[["▶ Chơi tiếp",turn,"main"],HOME]);mood("sleepy")}
+ function say(j){screen(j.en+(j.vi?" ("+j.vi+")":""),buttons());emo=j.mood||"happy";var rest=j.mood=="sleepy";speak(j.vi?[en(j.en),vi(j.vi)]:[en(j.en)],rest?bye:turn)}
+ function ask(content){if(over())return bye();hist.push({role:"user",content:content});mood("think","💭");
+  post({messages:hist.slice(-12)},function(j){hist.push({role:"assistant",content:JSON.stringify(j)});last=j;say(j)})}
+ function turn(){if(over())return bye();screen($("say").textContent,buttons());$("btns").firstChild.style.display="none";
+  add("✋ Dừng",pause);
+  listen(function(t){if(!t)return quiet();silent=0;ask(t)},quiet)}
+ function quiet(){if(++silent>1)return pause();screen("Không sao đâu La, tớ đang nghe nè",buttons());emo="gentle";speak([en("It's okay, La!"),vi("Tớ đang nghe nè")],turn)}
+ var list=TOPICS[key].filter(function(x){return used.indexOf(x)<0});if(!list.length){used=[];list=TOPICS[key]}
+ var topic=mix(list)[0];used.push(topic);
+ screen("La ơi! 💕",[HOME]);ask("(La vừa đến. Hãy chủ động chào La và bắt chuyện: "+topic+")");
 }
 $("cat").onclick=function(){unlock();meow();if(!$("cat").getAttribute("class")){mood("happy","💕 Purr purr");setTimeout(function(){if($("cat").getAttribute("class")=="happy")mood("")},1200)}};
 function parent(){screen("Bố mẹ: mỗi buổi "+data.limit+" phút",[["🔑 Nhập mật mã AI",function(){var c=prompt("Mật mã CODE",data.code);if(c!==null){data.code=c.trim();save()}}],["⏱ Đổi thời lượng",function(){data.limit=data.limit>=15?5:data.limit+5;save();parent()}],HOME])}
