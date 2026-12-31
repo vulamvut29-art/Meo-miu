@@ -52,7 +52,7 @@ var URL_AI="https://meomeo-ai.vulamvut29.workers.dev",data={url:URL_AI,code:"",l
 try{Object.assign(data,JSON.parse(localStorage.getItem("meomeo")))}catch(e){}
 data.url=data.url||URL_AI;
 function save(){try{localStorage.setItem("meomeo",JSON.stringify(data))}catch(e){}}
-function unlock(){if(!ctx&&AC){ctx=new AC();var z=ctx.createBufferSource();z.buffer=ctx.createBuffer(1,1,22050);z.connect(ctx.destination);z.start(0)}if(ctx&&ctx.state=="suspended")ctx.resume()}
+function unlock(){if(!ctx&&AC){ctx=new AC();var z=ctx.createBufferSource();z.buffer=ctx.createBuffer(1,1,22050);z.connect(ctx.destination);z.start(0);if(S){S.speak(new SpeechSynthesisUtterance(" "))}}if(ctx&&ctx.state=="suspended")ctx.resume()}
 function meow(){if(!ctx)return;var o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;o.type="triangle";o.frequency.setValueAtTime(600,t);o.frequency.linearRampToValueAtTime(1050,t+.15);o.frequency.linearRampToValueAtTime(700,t+.45);g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(.2,t+.08);g.gain.linearRampToValueAtTime(.001,t+.5);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+.5)}
 function mood(c,t){$("cat").setAttribute("class",c);$("state").textContent=t||""}
 function stop(){run++;if(playing){try{playing.stop()}catch(e){}playing=null}if(stopRec)stopRec(true);if(S)S.cancel();mood("")}
@@ -67,16 +67,16 @@ function device(p,done){
  var vs=S.getVoices().filter(function(v){return v.lang.replace("_","-").indexOf(p[1].slice(0,2))==0});if(vs[0])u.voice=vs[0];
  u.pitch=p[1]=="vi-VN"?1:1.6;u.rate=p[1]=="en-US"?.8:1;u.onend=u.onerror=done;S.speak(u);
 }
-function getVoice(text,ok,fail){
- if(voiceCache[text])return ok(voiceCache[text]);
+function getVoice(text,lang,ok,fail){
+ var key=lang+text;if(voiceCache[key])return ok(voiceCache[key]);
  if(!ctx||!data.code)return fail();
  var over=false,t=setTimeout(function(){over=true;fail()},6000);
  function bad(){if(over)return;over=true;clearTimeout(t);fail()}
- fetch(data.url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:data.code,say:text})})
+ fetch(data.url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:data.code,say:text,lang:lang})})
  .then(function(r){return r.json()}).then(function(j){
-  if(!j.mp3)return bad();
+  if(!j.mp3||j.lang!==lang)return bad();
   var s=atob(j.mp3),b=new Uint8Array(s.length);for(var i=0;i<s.length;i++)b[i]=s.charCodeAt(i);
-  ctx.decodeAudioData(b.buffer,function(buf){voiceCache[text]=buf;if(over)return;over=true;clearTimeout(t);ok(buf)},bad);
+  ctx.decodeAudioData(b.buffer,function(buf){voiceCache[key]=buf;if(over)return;over=true;clearTimeout(t);ok(buf)},bad);
  }).catch(bad);
 }
 function speak(parts,then){
@@ -87,11 +87,10 @@ function speak(parts,then){
   var p=parts[i],moved=false,guard;
   function go(){if(moved)return;moved=true;clearTimeout(guard);next(i+1)}
   function local(){guard=setTimeout(go,3000+p[0].length*120);device(p,go)}
-  if(p[1]!="vi-VN")return local();
-  getVoice(p[0],function(buf){
-   if(n!=run)return;var src=ctx.createBufferSource();src.buffer=buf;src.playbackRate.value=1.06;src.connect(ctx.destination);
+  getVoice(p[0],p[1].slice(0,2),function(buf){
+   if(n!=run)return;var src=ctx.createBufferSource();src.buffer=buf;src.playbackRate.value=p[1]=="vi-VN"?1.06:1;src.connect(ctx.destination);
    playing=src;src.onended=go;guard=setTimeout(go,buf.duration*1000+1500);src.start(0);
-  },function(){if(n==run){$("state").textContent="(Đang dùng giọng Việt của máy)";local()}});
+  },function(){if(n==run){$("state").textContent="(Đang dùng giọng của máy)";local()}});
  }
  next(0);
 }
@@ -103,7 +102,7 @@ function begin(){start=Date.now();stars=0;meow()}
 function over(){return Date.now()-start>data.limit*60000}
 function bye(){screen("La giỏi quá! "+"⭐".repeat(Math.min(stars,8)),[HOME]);emo="sleepy";speak([en("Great job! Bye bye!"),vi("Mình nghỉ mắt một chút nhé")])}
 /* Ghi âm: chạy được trên Safari cũ */
-function record(done){
+function record(done,quick){
  var md=navigator.mediaDevices,n=run;
  if(!md||!md.getUserMedia||!ctx)return mood("","Máy này không ghi âm được. Mở bằng Safari nhé");
  md.getUserMedia({audio:true}).then(function(stream){
@@ -111,10 +110,10 @@ function record(done){
   if(n!=run)return off();
   var src=ctx.createMediaStreamSource(stream),node=ctx.createScriptProcessor(4096,1,1),chunks=[],t0=Date.now(),heard=0,ended=false,noise=.02;
   stopRec=function(cancel){if(ended)return;ended=true;stopRec=null;node.disconnect();src.disconnect();off();
-   if(cancel)return;mood("think","💭 Tớ nghĩ đã…");if(!heard)return done(null);done(wav(chunks,ctx.sampleRate))};
+   if(cancel)return;mood("think","💭 Tớ nghĩ đã…");if(!heard)return done(null);done(quick?true:wav(chunks,ctx.sampleRate))};
   node.onaudioprocess=function(e){var d=new Float32Array(e.inputBuffer.getChannelData(0)),m=0,i,now=Date.now();chunks.push(d);
    for(i=0;i<d.length;i+=8)m=Math.max(m,Math.abs(d[i]));if(now-t0<300)noise=Math.max(noise,Math.min(m,.08));else if(m>Math.max(.04,noise*2))heard=now;
-   if(stopRec&&(now-t0>6000||(heard&&now-heard>900)||(!heard&&now-t0>4000)))stopRec()};
+   if(stopRec&&(now-t0>6000||(heard&&now-heard>(quick?500:900))||(!heard&&now-t0>4000)))stopRec()};
   src.connect(node);node.connect(ctx.destination);mood("listening","👂 Tớ đang nghe 🎙️");
   add("✅ Tớ nói xong",function(){if(stopRec)stopRec()},"main");
  }).catch(function(){mood("","Bố mẹ cho phép micro giúp tớ nhé")});
@@ -138,14 +137,19 @@ function dist(a,b){var p=[],i,j,q;for(j=0;j<=b.length;j++)p[j]=j;for(i=1;i<=a.le
 function score(text,word){var w=text.toLowerCase().replace(/[^a-z ]/g,"").split(" ");if(w.indexOf(word)>=0||w.indexOf(word+"s")>=0)return 3;return w.some(function(x){return x&&dist(x,word)<=Math.max(1,Math.floor(word.length/3))})?2:1}
 function learn(list,i){
  if(i>=list.length||over())return bye();
- var p=list[i][0],word=list[i][1],mean=list[i][2];
+ var p=list[i][0],word=list[i][1],mean=list[i][2],tries=0;
  function next(){learn(list,i+1)}
- function intro(){speak([vi("Đây là "+mean+". Tiếng Anh là"),en(word),vi("Chạm vào tớ rồi nói theo nhé")])}
- function talk(){screen(p+" "+word,[HOME]);listen(function(text){
-  var s=score(text,word);stars+=s;meow();
-  screen("⭐".repeat(s)+(text?" Tớ nghe: "+text:""),[["🎤 Nói lại",talk],["Từ tiếp ▶",next,"main"],HOME]);
-  emo="cheer";speak(s==3?[en("Purr-fect, La! "+word+"!"),vi("Cậu nói hay quá")]:s==2?[en("So close! "+word),vi("Gần đúng rồi, giỏi lắm")]:[en("Good try! "+word),vi("Cậu dũng cảm lắm, nghe tớ nói lại nè")])},null,"en")}
- screen(p+" "+word+" = "+mean,[[p,intro,"pick"],["🎤 Tớ nói",talk,"main"],["Bỏ qua ▶",next],HOME]);intro();
+ function intro(){speak([vi(mean+". Tiếng Anh là"),en(word),vi("La nói theo nhé")],talk)}
+ function show(){screen(p+" "+word+" = "+mean,[[p,intro,"pick"],["🎤 Tớ nói",talk,"main"],["Từ tiếp ▶",next],HOME])}
+ /* Nghe thấy bé nói là đi tiếp ngay, không gửi lên AI */
+ function talk(){show();$("btns").children[1].style.display="none";
+  record(function(sound){
+   if(!sound){if(++tries<2)return speak([vi("La nói to lên nào"),en(word)],talk);show();return mood("gentle","La bấm 🎤 để nói nhé")}
+   stars++;meow();screen("⭐ "+p+" "+word,[HOME]);emo="cheer";speak([en("Good job!")],next);
+  },true);
+ }
+ show();intro();
+ if(i+1<list.length)getVoice(list[i+1][2]+". Tiếng Anh là","vi",function(){},function(){});
 }
 function mix(a){return a.map(function(x){return [Math.random(),x]}).sort(function(a,b){return a[0]-b[0]}).map(function(x){return x[1]})}
 function play(r){
