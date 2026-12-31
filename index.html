@@ -64,7 +64,7 @@ function speak(parts,then){
  parts=splitName(parts);
  function end(){if(done||n!=run)return;done=true;mood("");if(then)setTimeout(function(){if(n==run)then()},300)}
  if(!S)return end();S.cancel();
- parts.forEach(function(p,i){var u=new SpeechSynthesisUtterance(p[0]);u.lang=p[1];u.pitch=1.8;u.rate=p[1]=="en-US"?.8:1;
+ parts.forEach(function(p,i){var u=new SpeechSynthesisUtterance(p[0]);u.lang=p[1];var vs=S.getVoices().filter(function(v){return v.lang.replace("_","-").indexOf(p[1].slice(0,2))==0});if(vs[0])u.voice=vs[0];u.pitch=p[1]=="vi-VN"?1.15:1.6;u.rate=p[1]=="en-US"?.8:1;
   if(i==parts.length-1)u.onend=u.onerror=end;S.speak(u)});
  setTimeout(end,3000+parts.join(" ").length*120);
 }
@@ -72,7 +72,6 @@ function screen(text,list){stop();$("say").textContent=text;$("btns").innerHTML=
  (list||[]).forEach(function(x){var b=document.createElement("button");b.textContent=x[0];b.className=x[2]||"";b.onclick=function(){unlock();x[1]()};$("btns").appendChild(b)})}
 function add(label,fn,cls){var b=document.createElement("button");b.textContent=label;b.className=cls||"";b.onclick=function(){unlock();fn()};$("btns").appendChild(b)}
 var HOME=["🏠 Về nhà",function(){home()}];
-function home(){start=0;screen("Meo meo! La muốn chơi gì nào?",Object.keys(T).map(function(k){return [k,function(){begin();learn(T[k],0)}]}).concat([["🎲 Trò chơi",function(){begin();play(0)},"main"]].concat(Object.keys(TOPICS).map(function(k){return [k,function(){begin();chat(k)},"main"]}))))}
 function begin(){start=Date.now();stars=0;meow()}
 function over(){return Date.now()-start>data.limit*60000}
 function bye(){screen("La giỏi quá! "+"⭐".repeat(Math.min(stars,8)),[HOME]);emo="sleepy";speak([en("Great job! Bye bye!"),vi("Mình nghỉ mắt một chút nhé")])}
@@ -83,29 +82,30 @@ function record(done){
  md.getUserMedia({audio:true}).then(function(stream){
   function off(){stream.getTracks().forEach(function(t){t.stop()})}
   if(n!=run)return off();
-  var src=ctx.createMediaStreamSource(stream),node=ctx.createScriptProcessor(4096,1,1),chunks=[],t0=Date.now(),heard=0,ended=false;
+  var src=ctx.createMediaStreamSource(stream),node=ctx.createScriptProcessor(4096,1,1),chunks=[],t0=Date.now(),heard=0,ended=false,noise=.02;
   stopRec=function(cancel){if(ended)return;ended=true;stopRec=null;node.disconnect();src.disconnect();off();
    if(cancel)return;mood("think","💭 Tớ nghĩ đã…");if(!heard)return done(null);done(wav(chunks,ctx.sampleRate))};
   node.onaudioprocess=function(e){var d=new Float32Array(e.inputBuffer.getChannelData(0)),m=0,i,now=Date.now();chunks.push(d);
-   for(i=0;i<d.length;i+=8)m=Math.max(m,Math.abs(d[i]));if(m>.06)heard=now;
-   if(stopRec&&(now-t0>8000||(heard&&now-heard>1600)))stopRec()};
+   for(i=0;i<d.length;i+=8)m=Math.max(m,Math.abs(d[i]));if(now-t0<300)noise=Math.max(noise,Math.min(m,.08));else if(m>Math.max(.04,noise*2))heard=now;
+   if(stopRec&&(now-t0>6000||(heard&&now-heard>900)||(!heard&&now-t0>4000)))stopRec()};
   src.connect(node);node.connect(ctx.destination);mood("listening","👂 Tớ đang nghe 🎙️");
   add("✅ Tớ nói xong",function(){if(stopRec)stopRec()},"main");
  }).catch(function(){mood("","Bố mẹ cho phép micro giúp tớ nhé")});
 }
 function wav(chunks,rate){
  var all=[],i,j;chunks.forEach(function(c){for(j=0;j<c.length;j++)all.push(c[j])});
+ var peak=.05;for(i=0;i<all.length;i++)peak=Math.max(peak,Math.abs(all[i]));
  var step=rate/16000,len=Math.floor(all.length/step),v=new DataView(new ArrayBuffer(44+len*2));
  function str(o,s){for(var k=0;k<s.length;k++)v.setUint8(o+k,s.charCodeAt(k))}
  str(0,"RIFF");v.setUint32(4,36+len*2,true);str(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,"data");v.setUint32(40,len*2,true);
- for(i=0;i<len;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,all[Math.floor(i*step)]))*32767,true);
+ for(i=0;i<len;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,all[Math.floor(i*step)]*.9/peak))*32767,true);
  var b=new Uint8Array(v.buffer),s="";for(i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);return btoa(s);
 }
 function post(body,ok){var n=run;body.code=data.code;
  fetch(data.url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
  .then(function(r){return r.json()}).then(function(j){if(n!=run)return;if(j.error)throw new Error(j.error);ok(j)})
  .catch(function(e){if(n==run)mood("","Lỗi: "+e.message+". Thử lại nhé")})}
-function listen(ok,quiet,lang){record(function(a){if(!a){if(quiet)return quiet();mood("gentle","Không sao đâu La, bấm nút nói lại nhé");return}post({audio:a,lang:lang},function(j){if(typeof j.text!="string"){mood("","Bố mẹ cần cập nhật Worker");return}ok(j.text)})})}
+function listen(ok,quiet,lang){record(function(a){if(!a){if(quiet)return quiet();mood("gentle","Không sao đâu La, bấm nút nói lại nhé");return}post({audio:a,lang:lang||data.say||"vi"},function(j){if(typeof j.text!="string"){mood("","Bố mẹ cần cập nhật Worker");return}ok(j.text)})})}
 /* Chấm sao: so chữ máy nghe được với từ mẫu */
 function dist(a,b){var p=[],i,j,q;for(j=0;j<=b.length;j++)p[j]=j;for(i=1;i<=a.length;i++){q=[i];for(j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]==b[j-1]?0:1));p=q}return p[b.length]}
 function score(text,word){var w=text.toLowerCase().replace(/[^a-z ]/g,"").split(" ");if(w.indexOf(word)>=0||w.indexOf(word+"s")>=0)return 3;return w.some(function(x){return x&&dist(x,word)<=Math.max(1,Math.floor(word.length/3))})?2:1}
@@ -148,11 +148,54 @@ function chat(key){
  var topic=mix(list)[0];used.push(topic);
  screen("La ơi! 💕",[HOME]);ask("(La vừa đến. Hãy chủ động chào La và bắt chuyện: "+topic+")");
 }
+function group(title,list){screen(title,list.concat([HOME]))}
+function home(){start=0;group("La muốn chơi gì nào?",[["📚 Bài học",lessons,"main"],["🎲 Trò chơi",games,"main"],["📖 Chuyện bé ngoan",stories,"main"],["💬 Nói chuyện",talks,"main"]])}
+function lessons(){group("La chọn bài nhé!",Object.keys(T).map(function(k){return [k,function(){begin();learn(T[k],0)}]}));speak([vi("La ơi, cậu chọn bài nào?")])}
+function talks(){group("Mình nói chuyện gì nhỉ?",Object.keys(TOPICS).map(function(k){return [k,function(){begin();chat(k)}]}));speak([vi("La ơi, mình nói chuyện gì nhỉ?")])}
+function games(){group("La chọn trò chơi nào!",[["🔎 Tìm hình",function(){begin();play(0)}],["🃏 Lật thẻ",function(){begin();memory()}],["🔢 Đếm cùng tớ",function(){begin();count(0)}],["🌟 Bé ngoan",function(){begin();habit(0)}]]);speak([vi("Yeah! Chơi thôi La ơi!")])}
+function cheer(text,then){stars++;meow();emo="cheer";speak([vi(text),en("Great job, La!")],then)}
+function memory(){
+ var all=[];Object.keys(T).forEach(function(k){all=all.concat(T[k])});
+ var three=mix(all).slice(0,3),cards=mix(three.concat(three)),open=null,done=0,wait=false;
+ screen("Lật hai thẻ giống nhau",[]);
+ cards.forEach(function(c){add("❓",null,"pick");var b=$("btns").children[$("btns").children.length-1];b.onclick=function(){unlock();if(wait||b.done||(open&&open.b===b))return;b.textContent=c[0];speak([en(c[1])]);
+  if(!open){open={b:b,c:c};return}var o=open;open=null;
+  if(o.c===c){b.done=o.b.done=true;if(++done==3){cheer("La nhớ giỏi quá!");add("Chơi nữa ▶",memory,"main");add("🏠 Về nhà",home)}}
+  else{wait=true;setTimeout(function(){b.textContent=o.b.textContent="❓";wait=false},1200)}}});
+ add("🏠 Về nhà",home);speak([vi("La ơi, tìm hai bạn giống nhau nhé!")]);
+}
+function count(r){
+ if(r>=5||over())return bye();
+ var n=1+Math.floor(Math.random()*5),names=["","one","two","three","four","five"],p=mix(["🍎","⭐","🐟","🎈","🐤"])[0],row=new Array(n+1).join(p);
+ screen(row+" Có mấy nào?",[1,2,3,4,5].map(function(i){return [String(i),function(){if(i==n){screen(row+" = "+n+" ("+names[n]+")",[["Tiếp ▶",function(){count(r+1)},"main"],HOME]);cheer("Đúng rồi, "+n+" đấy!")}else speak([vi("Mình đếm lại cùng nhau nhé")])},"pick"]}).concat([HOME]));
+ speak([vi("La đếm xem có mấy nào?"),en("How many?")]);
+}
+var HABITS=[["Đánh răng trước khi đi ngủ",1],["Vứt rác vào thùng",1],["Giành đồ chơi của bạn",0],["Rửa tay trước khi ăn",1],["Ném đồ chơi khi giận",0],["Nói cảm ơn khi được quà",1],["Chạy ra đường một mình",0],["Cất đồ chơi sau khi chơi",1]];
+function habit(r){
+ if(r>=HABITS.length||over())return bye();
+ var h=HABITS[r];function ask(){speak([vi(h[0]+". Nên hay không nên, La ơi?")])}
+ function pickIt(v){return function(){if(v!=h[1])return speak([vi("La nghĩ lại một chút nhé")]);screen(h[1]?"👍 Nên làm!":"🙅 Không nên!",[["Tiếp ▶",function(){habit(r+1)},"main"],HOME]);cheer(h[1]?"Đúng rồi, mình nên làm thế":"Đúng rồi, mình không làm thế nhé")}}
+ screen(h[0],[["👍 Nên",pickIt(1),"pick"],["🙅 Không",pickIt(0),"pick"],["🔊",ask],HOME]);ask();
+}
+var STORIES=[
+["🪥 Thỏ đánh răng",["🐰🍬","Bạn Thỏ ăn kẹo xong thì buồn ngủ, chẳng muốn đánh răng."],["🦷😢","Bạn Răng khẽ nói: Thỏ ơi, tớ dính đầy kẹo, khó chịu lắm!"],["🪥✨","Thỏ lấy bàn chải, chải chải chải. Răng sạch bóng và cười tươi."],"brush your teeth","đánh răng"],
+["🧸 Gấu cất đồ chơi",["🐻🧸","Gấu con chơi xong, để đồ chơi khắp sàn nhà."],["🚗💥","Gấu vấp phải ô tô, ngã ạch một cái!"],["📦😊","Gấu cất từng món vào hộp. Đồ chơi được về nhà rồi!"],"tidy up","dọn gọn gàng"],
+["🤝 Mèo biết chia sẻ",["🐱🍪","Miu có hai cái bánh thật thơm."],["🐶🥺","Bạn Cún đói bụng, nhìn Miu mà không dám xin."],["🍪🤝","Miu tặng Cún một cái. Hai bạn cùng ăn, vui ơi là vui!"],"share","chia sẻ"],
+["🙏 Vịt nói xin lỗi",["🦆🏰","Vịt chạy nhanh quá, làm đổ lâu đài cát của Ếch."],["🐸😢","Ếch buồn lắm. Vịt cũng thấy lo."],["🦆💛","Vịt nói: Tớ xin lỗi, mình xây lại cùng nhau nhé. Ếch cười liền!"],"sorry","xin lỗi"],
+["🧼 Voi rửa tay",["🐘🌱","Voi con nghịch đất cả buổi sáng."],["🍚🦠","Đến giờ ăn, tay Voi còn bẩn, có bạn vi khuẩn tí hon bám vào."],["🧼💧","Voi xoa xà phòng, rửa thật sạch rồi mới ăn. Giỏi quá!"],"wash your hands","rửa tay"],
+["💬 Sóc nói thật",["🐿️🌸","Sóc lỡ làm rơi chậu hoa của mẹ."],["😟","Sóc sợ lắm, định trốn đi."],["🤗","Sóc kể thật với mẹ. Mẹ ôm Sóc và khen Sóc dũng cảm."],"tell the truth","nói thật"]];
+function stories(){group("La thích nghe chuyện nào?",STORIES.map(function(s){return [s[0],function(){begin();tell(s,1)}]}));speak([vi("La ơi, cậu thích nghe chuyện nào?")])}
+function tell(s,i){
+ if(i>3){screen("Bài học: "+s[4]+" ("+s[5]+")",[["🎤 La nói theo",function(){listen(function(){cheer("La nói hay quá");screen("⭐ "+s[4],[["📖 Chuyện khác",stories,"main"],HOME])},null,"en")},"main"],["📖 Chuyện khác",stories],HOME]);return speak([vi("La cũng tập "+s[5]+" nhé. Tiếng Anh là"),en(s[4])])}
+ var p=s[i];function read(){speak([vi(p[1])])}
+ screen(p[0]+" "+p[1],[["Tiếp ▶",function(){tell(s,i+1)},"main"],["🔊 Nghe lại",read],HOME]);read();
+}
+function hello(){home();speak([vi("La ơi, chào cậu! Tớ là MeoMeo nè. Mình cùng học tiếng Anh nhé! Hôm nay cậu muốn chơi gì nào?"),en("Let's play!")])}
 $("cat").onclick=function(){unlock();meow();if(!$("cat").getAttribute("class")){mood("happy","💕 Purr purr");setTimeout(function(){if($("cat").getAttribute("class")=="happy")mood("")},1200)}};
-function parent(){screen("Bố mẹ: mỗi buổi "+data.limit+" phút",[["🔑 Nhập mật mã AI",function(){var c=prompt("Mật mã CODE",data.code);if(c!==null){data.code=c.trim();save()}}],["⏱ Đổi thời lượng",function(){data.limit=data.limit>=15?5:data.limit+5;save();parent()}],HOME])}
+function parent(){screen("Bố mẹ: mỗi buổi "+data.limit+" phút",[[data.say=="en"?"👂 Nghe: tiếng Anh":"👂 Nghe: tiếng Việt",function(){data.say=data.say=="en"?"vi":"en";save();parent()}],["🔑 Nhập mật mã AI",function(){var c=prompt("Mật mã CODE",data.code);if(c!==null){data.code=c.trim();save()}}],["⏱ Đổi thời lượng",function(){data.limit=data.limit>=15?5:data.limit+5;save();parent()}],HOME])}
 var hold,P=$("parent");
 ["touchstart","mousedown"].forEach(function(e){P.addEventListener(e,function(ev){ev.preventDefault();clearTimeout(hold);hold=setTimeout(parent,1500)})});
 ["touchend","touchcancel","mouseup"].forEach(function(e){P.addEventListener(e,function(){clearTimeout(hold)})});
 document.addEventListener("visibilitychange",function(){if(document.hidden)home()});
-home();
+screen("La ơi! 💕",[["▶ Chơi cùng MeoMeo",hello,"main"]]);
 </script></body></html>
