@@ -52,21 +52,48 @@ var URL_AI="https://meomeo-ai.vulamvut29.workers.dev",data={url:URL_AI,code:"",l
 try{Object.assign(data,JSON.parse(localStorage.getItem("meomeo")))}catch(e){}
 data.url=data.url||URL_AI;
 function save(){try{localStorage.setItem("meomeo",JSON.stringify(data))}catch(e){}}
-function unlock(){if(!ctx&&AC)ctx=new AC();if(ctx&&ctx.state=="suspended")ctx.resume()}
+function unlock(){if(!ctx&&AC){ctx=new AC();var z=ctx.createBufferSource();z.buffer=ctx.createBuffer(1,1,22050);z.connect(ctx.destination);z.start(0)}if(ctx&&ctx.state=="suspended")ctx.resume()}
 function meow(){if(!ctx)return;var o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;o.type="triangle";o.frequency.setValueAtTime(600,t);o.frequency.linearRampToValueAtTime(1050,t+.15);o.frequency.linearRampToValueAtTime(700,t+.45);g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(.2,t+.08);g.gain.linearRampToValueAtTime(.001,t+.5);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+.5)}
 function mood(c,t){$("cat").setAttribute("class",c);$("state").textContent=t||""}
-function stop(){run++;if(stopRec)stopRec(true);if(S)S.cancel();mood("")}
+function stop(){run++;if(playing){try{playing.stop()}catch(e){}playing=null}if(stopRec)stopRec(true);if(S)S.cancel();mood("")}
 function en(t){return [t,"en-US"]}function vi(t){return [t,"vi-VN"]}
-var emo="";
+var emo="",voiceCache={},playing=null;
 function splitName(parts){var out=[];parts.forEach(function(p){if(p[1]!="en-US")return out.push(p);p[0].split(/\b(La+)\b/).forEach(function(t){if(/^La+$/.test(t))out.push(["La","vi-VN"]);else if(/[a-z0-9]/i.test(t))out.push([t,"en-US"])})});return out}
+/* Câu dài được cắt nhỏ, mỗi đoạn tối đa 180 ký tự */
+function chunk(parts){var out=[];parts.forEach(function(p){var t=p[0];while(t.length>180){var c=t.lastIndexOf(" ",180);if(c<1)c=180;out.push([t.slice(0,c),p[1]]);t=t.slice(c)}out.push([t,p[1]])});return out}
+function device(p,done){
+ if(!S)return done();
+ var u=new SpeechSynthesisUtterance(p[0]);u.lang=p[1];
+ var vs=S.getVoices().filter(function(v){return v.lang.replace("_","-").indexOf(p[1].slice(0,2))==0});if(vs[0])u.voice=vs[0];
+ u.pitch=p[1]=="vi-VN"?1:1.6;u.rate=p[1]=="en-US"?.8:1;u.onend=u.onerror=done;S.speak(u);
+}
+function getVoice(text,ok,fail){
+ if(voiceCache[text])return ok(voiceCache[text]);
+ if(!ctx||!data.code)return fail();
+ var over=false,t=setTimeout(function(){over=true;fail()},6000);
+ function bad(){if(over)return;over=true;clearTimeout(t);fail()}
+ fetch(data.url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:data.code,say:text})})
+ .then(function(r){return r.json()}).then(function(j){
+  if(!j.mp3)return bad();
+  var s=atob(j.mp3),b=new Uint8Array(s.length);for(var i=0;i<s.length;i++)b[i]=s.charCodeAt(i);
+  ctx.decodeAudioData(b.buffer,function(buf){voiceCache[text]=buf;if(over)return;over=true;clearTimeout(t);ok(buf)},bad);
+ }).catch(bad);
+}
 function speak(parts,then){
- var n=run,done=false;mood("speaking "+(emo||""));emo="";
- parts=splitName(parts);
- function end(){if(done||n!=run)return;done=true;mood("");if(then)setTimeout(function(){if(n==run)then()},300)}
- if(!S)return end();S.cancel();
- parts.forEach(function(p,i){var u=new SpeechSynthesisUtterance(p[0]);u.lang=p[1];var vs=S.getVoices().filter(function(v){return v.lang.replace("_","-").indexOf(p[1].slice(0,2))==0});if(vs[0])u.voice=vs[0];u.pitch=p[1]=="vi-VN"?1.15:1.6;u.rate=p[1]=="en-US"?.8:1;
-  if(i==parts.length-1)u.onend=u.onerror=end;S.speak(u)});
- setTimeout(end,3000+parts.join(" ").length*120);
+ var n=run;mood("speaking "+(emo||""));emo="";parts=chunk(splitName(parts));if(S)S.cancel();
+ function next(i){
+  if(n!=run)return;
+  if(i>=parts.length){mood("");if(then)setTimeout(function(){if(n==run)then()},300);return}
+  var p=parts[i],moved=false,guard;
+  function go(){if(moved)return;moved=true;clearTimeout(guard);next(i+1)}
+  function local(){guard=setTimeout(go,3000+p[0].length*120);device(p,go)}
+  if(p[1]!="vi-VN")return local();
+  getVoice(p[0],function(buf){
+   if(n!=run)return;var src=ctx.createBufferSource();src.buffer=buf;src.playbackRate.value=1.06;src.connect(ctx.destination);
+   playing=src;src.onended=go;guard=setTimeout(go,buf.duration*1000+1500);src.start(0);
+  },function(){if(n==run){$("state").textContent="(Đang dùng giọng Việt của máy)";local()}});
+ }
+ next(0);
 }
 function screen(text,list){stop();$("say").textContent=text;$("btns").innerHTML="";
  (list||[]).forEach(function(x){var b=document.createElement("button");b.textContent=x[0];b.className=x[2]||"";b.onclick=function(){unlock();x[1]()};$("btns").appendChild(b)})}
