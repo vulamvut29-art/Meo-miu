@@ -70,7 +70,7 @@ function screen(text,pic,btns){stop();$("say").textContent=text;$("pic").textCon
  (btns||[]).forEach(([l,f,c])=>{const b=document.createElement("button");b.textContent=l;b.onclick=f;b.className=c||"";$("btns").append(b)})}
 function home(){
  endSession();
- screen("Hello! I’m MeoMeo!","👑",Object.keys(T).map(k=>["▶ "+k,()=>{start=Date.now();stars=0;data.sessions++;save();learn(T[k],0);},"main"]));
+ screen("Hello! I’m MeoMeo!","👑",Object.keys(T).map(k=>["▶ "+k,()=>{start=Date.now();stars=0;data.sessions++;save();learn(T[k],0);},"main"]).concat([["💬 Talk with me",talk,"main"]]));
 }
 function finish(){endSession();screen("Good job! ⭐".concat("⭐".repeat(Math.min(stars,7))),"😴",[["🏠 Về nhà",home,"main"]]);speak([en("Good job, sweetheart! See you soon!"),vi("Mình nghỉ mắt một chút nhé")])}
 const norm=s=>" "+s.toLowerCase().replace(/[^a-z ]/g," ").replace(/\s+/g," ").trim()+" ";
@@ -105,6 +105,37 @@ function learn(list,i){
  function ask(){speak(known?[en("Do you remember?"),en(sentence),en("Your turn!")]:[vi(mean+" tiếng Anh là"),en(word),en("Can you say "+word+"?")],listen)}
  ask();
 }
+// Trò chuyện AI: nói xong thì tự nghe tiếp
+function talk(){
+ if(!data.url)return screen("Bố mẹ cài đặt AI trong Góc phụ huynh nhé","🔧",[["🏠 Về nhà",home,"main"]]);
+ start=Date.now();data.sessions++;save();let hist=[];
+ const bar=[["🎤 Nghe tớ nói",()=>{stop();listen()},"main"],["⏹ Dừng",home,"main"]];
+ const show=(t,p)=>{$("say").textContent=t;$("pic").textContent=p||""};
+ screen("Hello, my little princess!","💬",bar);
+ function listen(){
+  if(Date.now()-start>data.limit*60000)return finish();
+  if(!R||!data.mic)return mood("","Micro không dùng được");
+  const n=run,r=rec=new R();let got=false;r.lang="en-US";
+  r.onstart=()=>{if(n==run)mood("listening","👂 I’m listening… 🎙️")};
+  r.onresult=e=>{if(n!=run||got)return;got=true;ask(e.results[0][0].transcript)};
+  r.onend=()=>{if(n==run&&!got)mood("","Chạm 🎤 để nói tiếp")};
+  try{r.start()}catch(e){mood("","Chạm 🎤 để nói")}
+ }
+ async function ask(q){
+  const n=run;mood("","💭 Let me think…");show("Cậu nói: "+q);
+  hist.push({role:"user",content:q});
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);
+  try{
+   const r=await fetch(data.url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:data.code,messages:hist.slice(-6)}),signal:c.signal});
+   const a=await r.json();if(!r.ok)throw new Error(a.error);
+   if(n!=run)return;
+   hist.push({role:"assistant",content:a.en});show(a.en+(a.vi?" ("+a.vi+")":""),"💬");
+   speak(a.vi?[en(a.en),vi(a.vi)]:[en(a.en)],listen);
+  }catch(e){if(n==run){hist.pop();mood("","Lỗi: "+e.message+". Chạm 🎤 thử lại")}}
+  finally{clearTimeout(t)}
+ }
+ speak([en("Hello, my little princess! How are you today?")],listen);
+}
 let hold;const P=$("parent");
 P.onpointerdown=()=>hold=setTimeout(parent,2000);P.onpointerup=P.onpointerleave=P.onpointercancel=()=>clearTimeout(hold);
 P.style.webkitUserSelect="none";P.style.webkitTouchCallout="none";
@@ -115,6 +146,7 @@ function parent(){
   [`⏱ ${data.limit} phút`,()=>{data.limit=data.limit>=15?5:data.limit+5;save();parent()}],
   [data.mic?"🎙 Micro: bật":"🔇 Micro: tắt",()=>{data.mic=!data.mic;save();parent()}],
   ["🗑 Xóa dữ liệu",()=>{data={words:{},mins:0,sessions:0,limit:10,mic:true};save();parent()}],
+  ["🔗 Cài đặt AI",()=>{const u=prompt("Địa chỉ Worker (https://...)",data.url||"");if(u!==null)data.url=u.trim();const c=prompt("Mã gia đình",data.code||"");if(c!==null)data.code=c.trim();save()}],
   ["🏠 Về nhà",home]]);
 }
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&start)home()});
