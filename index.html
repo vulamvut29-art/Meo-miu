@@ -58,6 +58,9 @@ var emo="",voiceCache={},playing=null;
 function splitName(parts){var out=[];parts.forEach(function(p){if(p[1]!="en-US")return out.push(p);p[0].split(/\b(La+)\b/).forEach(function(t){if(/^La+$/.test(t))out.push(["La","vi-VN"]);else if(/[a-z0-9]/i.test(t))out.push([t,"en-US"])})});return out}
 /* Câu dài được cắt nhỏ, mỗi đoạn tối đa 180 ký tự */
 function chunk(parts){var out=[];parts.forEach(function(p){var t=p[0];while(t.length>180){var c=t.lastIndexOf(" ",180);if(c<1)c=180;out.push([t.slice(0,c),p[1]]);t=t.slice(c)}out.push([t,p[1]])});return out}
+/* Tăng âm lượng và nén để không bị rè */
+var booster;
+function loud(){if(!booster){var c=ctx.createDynamicsCompressor();c.threshold.value=-20;c.ratio.value=8;booster=ctx.createGain();booster.gain.value=2.6;booster.connect(c);c.connect(ctx.destination)}return booster}
 function device(p,done){
  if(!S)return done();
  var u=new SpeechSynthesisUtterance(p[0]);u.lang=p[1];
@@ -85,7 +88,7 @@ function speak(parts,then){
   function go(){if(moved)return;moved=true;clearTimeout(guard);next(i+1)}
   function local(){guard=setTimeout(go,3000+p[0].length*120);device(p,go)}
   getVoice(p[0],p[1].slice(0,2),function(buf){
-   if(n!=run)return;var src=ctx.createBufferSource();src.buffer=buf;src.playbackRate.value=p[1]=="vi-VN"?1.06:1;src.connect(ctx.destination);
+   if(n!=run)return;var src=ctx.createBufferSource();src.buffer=buf;src.playbackRate.value=p[1]=="vi-VN"?1.06:1;src.connect(loud());
    playing=src;src.onended=go;guard=setTimeout(go,buf.duration*1000+1500);src.start(0);
   },function(){if(n==run){$("state").textContent="(Đang dùng giọng của máy)";local()}});
  }
