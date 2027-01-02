@@ -31,8 +31,10 @@ button{font:800 19px -apple-system,sans-serif;border:0;border-radius:20px;margin
 #scene{display:none;position:fixed;left:35%;right:10px;top:104px;height:23vh;line-height:23vh;font-size:9vw;border-radius:28px;background:linear-gradient(#bfe6ff 0,#eaf8ff 68%,#a8e08a 68%,#7cc868);box-shadow:0 6px 14px rgba(0,0,0,.18);white-space:nowrap;overflow:hidden}
 #scene span{display:inline-block;margin:0 1vw;animation:bob 2s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-8px) rotate(4deg)}}
 @media(orientation:portrait){#cat{top:110px;bottom:auto;width:100%;height:34%}#say,#panel{left:8px}#scene{display:none!important}}
+#hold{display:none;position:fixed;z-index:2;left:2%;width:30%;bottom:8%;font-size:17vw;line-height:1.2;pointer-events:none;animation:bob 2s ease-in-out infinite}
+@media(orientation:portrait){#hold{left:25%;width:50%;top:32%;bottom:auto;font-size:28vw}}
 </style></head><body>
-<canvas id="cat"></canvas><div id="scene"></div>
+<canvas id="cat"></canvas><div id="scene"></div><div id="hold"></div>
 <div id="say"></div><div id="panel"><div id="state"></div><div id="btns"></div></div><button id="parent">👪</button>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -88,13 +90,13 @@ function speak(parts,then){
   function go(){if(moved)return;moved=true;clearTimeout(guard);next(i+1)}
   function local(){guard=setTimeout(go,3000+p[0].length*120);device(p,go)}
   getVoice(p[0],p[1].slice(0,2),function(buf){
-   if(n!=run)return;var src=ctx.createBufferSource();src.buffer=buf;src.playbackRate.value=p[1]=="vi-VN"?1.06:1;src.connect(loud());
+   if(n!=run)return;var src=ctx.createBufferSource();src.buffer=buf;src.playbackRate.value=p[1]=="vi-VN"?1:.94;src.connect(loud());
    playing=src;src.onended=go;guard=setTimeout(go,buf.duration*1000+1500);src.start(0);
   },function(){if(n==run){$("state").textContent="(Đang dùng giọng của máy)";local()}});
  }
  next(0);
 }
-function screen(text,list){stop();if($("scene").style){$("scene").style.display="none"}$("say").textContent=text;$("btns").innerHTML="";
+function screen(text,list){stop();if($("scene").style){$("scene").style.display="none"}if(window.holding){$("hold").style.display="none";window.holding=false}$("say").textContent=text;$("btns").innerHTML="";
  (list||[]).forEach(function(x){var b=document.createElement("button");b.textContent=x[0];b.className=x[2]||"";b.onclick=function(){unlock();x[1]()};$("btns").appendChild(b)})}
 function add(label,fn,cls){var b=document.createElement("button");b.textContent=label;b.className=cls||"";b.onclick=function(){unlock();fn()};$("btns").appendChild(b)}
 var HOME=["🏠 Về nhà",function(){home()}];
@@ -144,10 +146,14 @@ function learn(list,i){
  var p=list[i][0],word=list[i][1],mean=list[i][2];
  function next(){learn(list,i+1)}
  function teach(){
-  var q=SENT[word]||[word,mean];
-  screen(word+" = "+mean+" • "+q[0],[["🔁 Nghe lại",teach],["⏸ Dừng",pause],HOME]);scene([p,p,p]);
-  speak([vi(mean+". Tiếng Anh là"),en(word),vi("Ghép vào câu nhé"),en(q[0]),vi(q[1])],function(){
-   var n=run;setTimeout(function(){if(n!=run)return;stars++;var a=praise(next);$("say").textContent="⭐ "+q[0]+" - "+a[0]},600)});
+  var q=SENT[word]||[word,mean],W=(data.wait||4)*1000;
+  screen(word+" = "+mean,[["🔁 Nghe lại",teach],["⏸ Dừng",pause],HOME]);hold3(p);
+  function later(ms,fn){var n=run;setTimeout(function(){if(n==run)fn()},ms)}
+  speak([vi(mean+". Tiếng Anh là"),en(word),vi("La đọc theo nào"),en(word)],function(){
+   $("state").textContent="👂 Đến lượt La đọc: "+word;mood("listening",$("state").textContent);
+   later(W,function(){stars++;var a=praise(function(){
+     later(1500,function(){$("say").textContent=q[0];speak([vi("Mình ghép vào câu nhé"),en(q[0]),vi(q[1])],function(){later(2500,next)})})});
+    $("say").textContent="⭐ "+word+" - "+a[0]})});
  }
  function pause(){screen("Tạm dừng",[["▶ Học tiếp",teach,"main"],HOME])}
  teach();
@@ -238,6 +244,7 @@ function tell(s,i){
  speak(v?[vi(p[1]),en(v[0]),vi("nghĩa là "+v[1])]:[vi(p[1])],function(){tell(s,i+1)});
  if(i<3)getVoice(s[i+1][1],"vi",function(){},function(){});
 }
+function hold3(x){var e=$("hold");e.textContent=x;e.style.display=x?"block":"none";window.holding=!!x}
 function scene(list){var e=$("scene");e.style.display=list.length?"block":"none";e.innerHTML=list.map(function(x,i){return '<span style="animation-delay:'+i*.3+'s">'+x+'</span>'}).join("")}
 var SENT={};("cat:The cat is sleeping|Con mèo đang ngủ;dog:The dog can run|Bạn cún biết chạy;fish:The fish can swim|Con cá biết bơi;bird:The bird can fly|Con chim biết bay;rabbit:The rabbit can jump|Bạn thỏ biết nhảy;elephant:The elephant is big|Bạn voi to lớn;"+
 "apple:I eat an apple|Tớ ăn một quả táo;banana:The banana is yellow|Quả chuối màu vàng;orange:I like orange juice|Tớ thích nước cam;grapes:I like grapes|Tớ thích nho;strawberry:The strawberry is red|Quả dâu màu đỏ;"+
@@ -294,7 +301,7 @@ function tell4parent(){
   quick("🪥 Đánh răng",["La ơi, chải răng cho sạch bong nào, tớ đếm cùng cậu!","Brush your teeth!"]),
   quick("🛁 Đi tắm",["La ơi, đi tắm cho thơm tho như công chúa nhé!","Bath time!"]),HOME]);
 }
-function parent(){screen("Bố mẹ: mỗi buổi "+data.limit+" phút",[["💌 Nhờ MeoMeo nói",tell4parent,"main"],[data.say=="en"?"👂 Nghe: tiếng Anh":"👂 Nghe: tiếng Việt",function(){data.say=data.say=="en"?"vi":"en";save();parent()}],["🔑 Nhập mật mã AI",function(){var c=prompt("Mật mã CODE",data.code);if(c!==null){data.code=c.trim();save()}}],["⏱ Đổi thời lượng",function(){data.limit=data.limit>=15?5:data.limit+5;save();parent()}],HOME])}
+function parent(){screen("Bố mẹ: mỗi buổi "+data.limit+" phút",[["💌 Nhờ MeoMeo nói",tell4parent,"main"],[data.say=="en"?"👂 Nghe: tiếng Anh":"👂 Nghe: tiếng Việt",function(){data.say=data.say=="en"?"vi":"en";save();parent()}],["🔑 Nhập mật mã AI",function(){var c=prompt("Mật mã CODE",data.code);if(c!==null){data.code=c.trim();save()}}],["⏳ Chờ bé đọc: "+(data.wait||4)+" giây",function(){data.wait=(data.wait||4)>=7?3:(data.wait||4)+1;save();parent()}],["⏱ Đổi thời lượng",function(){data.limit=data.limit>=15?5:data.limit+5;save();parent()}],HOME])}
 var hold,P=$("parent");
 ["touchstart","mousedown"].forEach(function(e){P.addEventListener(e,function(ev){ev.preventDefault();clearTimeout(hold);hold=setTimeout(parent,1500)})});
 ["touchend","touchcancel","mouseup"].forEach(function(e){P.addEventListener(e,function(){clearTimeout(hold)})});
@@ -332,7 +339,8 @@ document.addEventListener("visibilitychange",function(){if(document.hidden)home(
    mouth.scale.y=/speaking/.test(m)?.35+Math.abs(Math.sin(t/95))*.8:.35;
    eyes.forEach(function(e){e.scale.y=/sleepy/.test(m)?.12:t%3800<130?.15:1.25});
    arms[0].rotation.z=joy?-2+Math.sin(t/100)*.4:0;arms[1].rotation.z=joy?2-Math.sin(t/100)*.4:(Math.sin(t/900)>.85?2+Math.sin(t/90)*.35:0);
-   tail.rotation.z=Math.sin(t/450)*.25-.6;r.render(sc,cam);requestAnimationFrame(loop);
+   tail.rotation.z=Math.sin(t/450)*.25-.6;
+   arms[0].rotation.x=arms[1].rotation.x=window.holding?-1.1:0;if(window.holding){arms[0].rotation.z=.45;arms[1].rotation.z=-.45}r.render(sc,cam);requestAnimationFrame(loop);
   })();
  }catch(e){}
 })();
